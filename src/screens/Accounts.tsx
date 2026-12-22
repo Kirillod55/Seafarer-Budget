@@ -6,6 +6,7 @@ import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
 import type { Account, Category, FxRate, Settings, Transaction } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { DayGroups } from '../components/DayGroups.tsx'
 import { useApp } from '../context.tsx'
 import { parseAmount } from '../lib/amount.ts'
@@ -167,7 +168,7 @@ function AccountForm({ account, accounts, blocked, onClose }: {
   async function save(): Promise<boolean> {
     const n = name.trim()
     if (!n) {
-      setError('Введите название')
+      setError('Введи название')
       return false
     }
     const taken = accounts.some((a) => a.id !== account?.id && a.name.trim().toLowerCase() === n.toLowerCase())
@@ -369,7 +370,7 @@ function TransferForm({ settings, accounts, txs, rates, today }: OpsProps) {
   const save = () =>
     run(async () => {
       const value = parseAmount(amount)
-      if (!(value > 0)) return setError('Введите сумму')
+      if (!(value > 0)) return setError('Введи сумму')
       setError('')
       await repo.addTransaction({
         kind: 'transfer',
@@ -447,7 +448,7 @@ function ExchangeForm({ settings, accounts, rates, today, multi }: OpsProps) {
     run(async () => {
       const out = parseAmount(gave)
       const inn = parseAmount(got)
-      if (!(out > 0) || !(inn > 0)) return setError('Введите обе суммы')
+      if (!(out > 0) || !(inn > 0)) return setError('Введи обе суммы')
       if (gaveCur === gotCur) return setError('Выберите разные валюты')
       if (!account) return setError('Нет счёта')
       setError('')
@@ -552,7 +553,7 @@ function ReconcileForm({ settings, accounts, txs, today, multi, onHand }: OpsPro
   const save = () =>
     run(async () => {
       const value = parseAmount(real)
-      if (real.trim() === '' || !Number.isFinite(value)) return setHint({ text: 'Введите сумму', err: true })
+      if (real.trim() === '' || !Number.isFinite(value)) return setHint({ text: 'Введи сумму', err: true })
       if (!account) return setHint({ text: 'Нет счёта для сверки', err: true })
       const diff = round2(value - current)
       if (diff === 0) return setHint({ text: 'Всё сходится, корректировка не нужна' })
@@ -787,12 +788,12 @@ export function Accounts() {
   const data = useLiveQuery(async () => {
     const [settings, accounts, txs, rates, moves, goals, categories] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.accounts.filter(alive).toArray(),
-      db.transactions.filter(alive).toArray(),
+      live(db.accounts),
+      live(db.transactions),
       db.fx_rates.toArray(),
-      db.goal_moves.filter(alive).toArray(),
-      db.goals.filter(alive).toArray(),
-      db.categories.filter(alive).toArray(),
+      live(db.goal_moves),
+      live(db.goals),
+      live(db.categories),
     ])
     return { settings, accounts, txs, rates, moves, goals, categories }
   }, [db])

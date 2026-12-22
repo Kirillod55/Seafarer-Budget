@@ -273,6 +273,11 @@ html.desk :focus-visible {
   min-height: 40px;
 }
 
+/* these screens have no gap of their own under the title */
+:is(.report, .records, .calendar) > .dhead {
+  margin-bottom: 16px;
+}
+
 .dtitle {
   display: flex;
   align-items: baseline;
@@ -508,6 +513,11 @@ html.desk .toast {
   animation: toastInR 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* above the wizard's buttons, not over them («Все данные удалены» → «Остаток») */
+html.desk body:has(.au-bar) .toast {
+  bottom: 88px;
+}
+
 @keyframes toastInR {
   from {
     opacity: 0;
@@ -738,6 +748,37 @@ html.desk .swipe:focus-within > .tx .a {
   font-size: 16px;
 }
 
+/* the archive: the frame glides to its new height, so the edge is its own and the rows slide inside it */
+.dframe {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.dframe > .dtable {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  table-layout: fixed; /* the columns stay put when the widest row goes */
+}
+
+.dframe th:nth-child(1) {
+  width: 36%;
+}
+
+.dframe th:nth-child(2) {
+  width: 116px;
+}
+
+.dframe th:nth-child(4) {
+  width: 212px;
+}
+
+.dframe .dtable .num {
+  text-align: left;
+  white-space: normal;
+}
+
 .dtable th {
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
@@ -834,6 +875,7 @@ html.desk .swipe:focus-within > .tx .a {
 }
 
 .tbar {
+  display: block;
   min-width: 110px;
   height: 6px;
   overflow: hidden;

@@ -5,6 +5,7 @@ import { balanceUsd, balances, goalProgress } from '@shared/calc.ts'
 import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import type { Account, Category, Goal, Transaction } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { KIND_TITLE, amounts, capitalize } from '../components/TxRow.tsx'
 import { useApp } from '../context.tsx'
 import { useDesk } from '../desk/layout.ts'
@@ -49,11 +50,11 @@ export function Archive() {
   const data = useLiveQuery(async () => {
     const [settings, txs, goals, moves, categories, accounts, rates] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
-      db.goals.filter(alive).toArray(),
-      db.goal_moves.filter(alive).toArray(),
-      db.categories.filter(alive).toArray(),
-      db.accounts.filter(alive).toArray(),
+      live(db.transactions),
+      live(db.goals),
+      live(db.goal_moves),
+      live(db.categories),
+      live(db.accounts),
       db.fx_rates.toArray(),
     ])
     return { settings, txs, goals, moves, categories, accounts, rates }
@@ -268,7 +269,7 @@ export function Archive() {
     <div ref={screenRef} className="archive">
       <NavBar back={{ label: route.tab === 'goals' ? 'Цели' : 'Ещё' }} title="Архив" />
       {!data ? (
-        <p className="muted">Загрузка…</p>
+        <p className="muted loading">Загрузка…</p>
       ) : (
         <>
           <p className="label arch-intro" data-flip-key="intro">
@@ -327,7 +328,10 @@ interface RowProps {
 
 const TYPE: Record<string, string> = { t: 'Запись', g: 'Цель', c: 'Категория', a: 'Счёт' }
 
-/** PC: name, type, details, «Вернуть» and «Удалить» — the confirm on a line under the row. */
+/**
+ * PC: name, type, details, «Вернуть» and «Удалить» — the confirm on a line under the row. As in Section: the rows
+ * are blocks of the table, the frame around it is a block of the screen (its height follows).
+ */
 function ArchiveTable({
   items,
   confirm,
@@ -337,56 +341,65 @@ function ArchiveTable({
   confirm: Key | null
   setConfirm(f: (k: Key | null) => Key | null): void
 }) {
-  if (!items.length) return <p className="label">Архив пуст</p>
+  const bodyRef = useRef<HTMLTableSectionElement>(null)
+  useFlip(bodyRef, [items.map((i) => i.key).join(','), confirm])
+  if (!items.length)
+    return (
+      <p className="label" data-flip-key="none">
+        Архив пуст
+      </p>
+    )
   return (
-    <table className="dtable">
-      <thead>
-        <tr>
-          <th>Название</th>
-          <th>Тип</th>
-          <th>Подробности</th>
-          <th className="ract" aria-label="Действия" />
-        </tr>
-      </thead>
-      <tbody>
-        {items.map(({ key, p }) => [
-          <tr key={key}>
-            <td>
-              <span className="cname">
-                {p.icon}
-                {p.name}
-              </span>
-            </td>
-            <td className="label">{TYPE[key[0]]}</td>
-            <td className="label num">{p.sub}</td>
-            <td className="ract">
-              <button type="button" className="fbtn" onClick={p.onBack}>
-                Вернуть
-              </button>
-              {p.onDelete && (
-                <button type="button" className="fbtn danger" aria-expanded={confirm === key} onClick={() => setConfirm((k) => (k === key ? null : key))}>
-                  Удалить
+    <div className="dframe" data-flip-key="table">
+      <table className="dtable">
+        <thead>
+          <tr>
+            <th>Название</th>
+            <th>Тип</th>
+            <th>Подробности</th>
+            <th className="ract" aria-label="Действия" />
+          </tr>
+        </thead>
+        <tbody ref={bodyRef}>
+          {items.map(({ key, p }) => [
+            <tr key={key} data-flip-key={key}>
+              <td>
+                <span className="cname">
+                  {p.icon}
+                  {p.name}
+                </span>
+              </td>
+              <td className="label">{TYPE[key[0]]}</td>
+              <td className="label num">{p.sub}</td>
+              <td className="ract">
+                <button type="button" className="fbtn" onClick={p.onBack}>
+                  Вернуть
                 </button>
-              )}
-            </td>
-          </tr>,
-          confirm === key && p.onDelete ? (
-            <tr key={`${key}-conf`} className="confrow">
-              <td colSpan={4}>
-                <div className="row-conf">
-                  <span>{p.ask}</span>
-                  <button type="button" className="fbtn danger" onClick={p.onDelete}>
+                {p.onDelete && (
+                  <button type="button" className="fbtn danger" aria-expanded={confirm === key} onClick={() => setConfirm((k) => (k === key ? null : key))}>
                     Удалить
                   </button>
-                  <button type="button" className="fbtn" onClick={() => setConfirm(() => null)}>
-                    Нет
-                  </button>
-                </div>
+                )}
               </td>
-            </tr>
-          ) : null,
-        ])}
-      </tbody>
-    </table>
+            </tr>,
+            confirm === key && p.onDelete ? (
+              <tr key={`${key}-conf`} className="confrow" data-flip-key={`${key}-conf`}>
+                <td colSpan={4}>
+                  <div className="row-conf">
+                    <span>{p.ask}</span>
+                    <button type="button" className="fbtn danger" onClick={p.onDelete}>
+                      Удалить
+                    </button>
+                    <button type="button" className="fbtn" onClick={() => setConfirm(() => null)}>
+                      Нет
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ) : null,
+          ])}
+        </tbody>
+      </table>
+    </div>
   )
 }

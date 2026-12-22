@@ -7,6 +7,7 @@ import { CategoryForm } from '../components/CategoryForm.tsx'
 import { useApp } from '../context.tsx'
 import { useDesk } from '../desk/layout.ts'
 import { money } from '@shared/format.ts'
+import { live } from '../db/local.ts'
 import { Archive, Pencil, Plus, Trash2 } from '../ui/icons.ts'
 import { NavBar } from '../nav/NavBar.tsx'
 import { useNav } from '../nav/Navigator.tsx'
@@ -49,8 +50,8 @@ export function Categories() {
       db.settings.filter(alive).first(),
       // not deleted for good: binned ones still count for the name check and the sort (they may come back)
       db.categories.filter((c) => !c.deleted).toArray(),
-      db.transactions.filter(alive).toArray(),
-      db.limits.filter(alive).toArray(),
+      live(db.transactions),
+      live(db.limits),
     ])
     return { settings, categories, txs, limits }
   }, [db])
@@ -209,7 +210,7 @@ export function Categories() {
         }
       />
       {!data ? (
-        <p className="muted">Загрузка…</p>
+        <p className="muted loading">Загрузка…</p>
       ) : (
         <>
           {panel?.kind === 'new' && <CategoryForm categories={data.categories} onClose={() => setPanel(null)} />}

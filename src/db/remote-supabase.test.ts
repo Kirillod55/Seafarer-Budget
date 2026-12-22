@@ -58,6 +58,12 @@ describe('pull (D1: keyset paging)', () => {
     expect(arg(queries[0], 'order')).toEqual(['rev', { ascending: true }])
   })
 
+  it('does not retry inside a request: offline each table would wait 7 s, the scheduler tries again anyway', async () => {
+    const { client, queries } = fakeClient(() => ({ data: [], error: null, status: 200 }))
+    await createSupabaseRemote(client).pull('goals', 0)
+    expect(arg(queries[0], 'retry')).toEqual([false])
+  })
+
   it('a row updated between pages does not make the next page skip a row', async () => {
     const server = Array.from({ length: 1500 }, (_, i) => ({ id: `r${i + 1}`, rev: i + 1 }))
     let page = 0

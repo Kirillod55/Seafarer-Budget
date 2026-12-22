@@ -138,11 +138,11 @@ describe('Лимиты', () => {
     expect(names.some((n) => n.includes('Зарплата'))).toBe(false) // income categories never get a limit
   })
 
-  it('a non-positive amount is refused with «Введите сумму»', async () => {
+  it('a non-positive amount is refused with «Введи сумму»', async () => {
     await seed()
     renderLimits()
     await addLimit(/Кафе и рестораны/, '0')
-    expect(await screen.findByText('Введите сумму')).toBeTruthy()
+    expect(await screen.findByText('Введи сумму')).toBeTruthy()
     expect(await env.db.limits.count()).toBe(0)
   })
 

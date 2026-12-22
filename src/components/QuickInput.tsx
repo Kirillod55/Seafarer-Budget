@@ -47,10 +47,11 @@ export function QuickInput({ onSaved }: { onSaved?: () => void }) {
   }, [feedback])
   const defaultCurrency = useLiveQuery(async () => (await db.settings.filter(alive).first())?.default_currency, [db])
 
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const value = text.trim()
-    if (!value || busy) return
+    if (!value) return e.currentTarget.querySelector('input')?.focus()
+    if (busy) return
     setBusy(true)
     try {
       const settings = await db.settings.filter(alive).first()

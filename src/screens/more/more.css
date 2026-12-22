@@ -250,6 +250,7 @@
 }
 
 .wipe .seg > button {
+  flex: 1 1 auto; /* «Всё время» needs more room than «Сутки» */
   padding-left: 4px;
   padding-right: 4px;
 }

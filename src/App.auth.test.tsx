@@ -59,6 +59,13 @@ describe('auth state (C1)', () => {
     expect(screen.queryByLabelText('Пароль')).toBeNull()
   })
 
+  it('a stored session opens the shell at once: refreshing an expired token offline takes supabase-js up to 30 s', () => {
+    localStorage.setItem(TOKEN_KEY, '{}')
+    fake.state.getSession = () => new Promise(() => {})
+    render(<App />)
+    expect(screen.getByText('SHELL')).toBeTruthy()
+  })
+
   it('a retryable error alone (no stored token visible) still keeps the user in', async () => {
     fake.state.getSession = async () => ({
       data: { session: null },
@@ -123,7 +130,7 @@ describe('Login errors (C1)', () => {
     fake.state.getSession = async () => ({ data: { session: null }, error: null })
     fake.state.signIn = async () => ({ data: {}, error: new AuthRetryableFetchError('Failed to fetch', 0) })
     await submit()
-    expect((await screen.findByRole('alert')).textContent).toBe('Нет связи с сервером, попробуйте позже')
+    expect((await screen.findByRole('alert')).textContent).toBe('Нет связи с сервером, попробуй позже')
   })
 
   it('a thrown fetch error also says there is no connection', async () => {
@@ -132,13 +139,13 @@ describe('Login errors (C1)', () => {
       throw new TypeError('Failed to fetch')
     }
     await submit()
-    expect((await screen.findByRole('alert')).textContent).toBe('Нет связи с сервером, попробуйте позже')
+    expect((await screen.findByRole('alert')).textContent).toBe('Нет связи с сервером, попробуй позже')
   })
 
   it('bad credentials say so', async () => {
     fake.state.getSession = async () => ({ data: { session: null }, error: null })
     fake.state.signIn = async () => ({ data: {}, error: new AuthApiError('Invalid login credentials', 400, 'invalid_credentials') })
     await submit()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Не удалось войти: проверьте почту и пароль'))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Не удалось войти: проверь почту и пароль'))
   })
 })

@@ -30,12 +30,21 @@ export function FirstRunGate({
     if (state === 'need_internet' || state === 'wizard') hideSplash()
   }, [state])
 
-  if (state === 'loading') return null // the launch screen stays
+  // under the launch screen at start; after signing in there is none, and the first sync can take long
+  if (state === 'loading') {
+    return (
+      <main className="page narrow center">
+        <p className="muted loading" role="status">
+          Загружаю данные…
+        </p>
+      </main>
+    )
+  }
   if (state === 'need_internet') {
     return (
       <main className="page narrow center">
         <h1>Нужен интернет для первого запуска</h1>
-        <p className="muted">Приложению нужно один раз загрузить ваши данные. Подключитесь к сети и повторите.</p>
+        <p className="muted">Приложению нужно один раз загрузить твои данные. Подключись к сети и повтори.</p>
         <button type="button" className="btn-acc" onClick={() => void check()}>
           Повторить
         </button>

@@ -6,6 +6,7 @@ import { addDays, localDate, monthOf } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
 import type { Account, Category, Transaction } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { DayGroups, dayTitle } from '../components/DayGroups.tsx'
 import { useApp } from '../context.tsx'
 import { bareCategory } from '../lib/records.ts'
@@ -56,7 +57,7 @@ export function Calendar() {
   const data = useLiveQuery(async () => {
     const [settings, txs, categories, accounts] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.categories.toArray(),
       db.accounts.toArray(),
     ])
@@ -91,7 +92,7 @@ export function Calendar() {
   const cardDay = useDeferredValue(sel)
   const cardTxs = useMemo(() => (txsAll ?? []).filter((t) => t.date === cardDay), [txsAll, cardDay])
 
-  if (!data) return <p className="muted pad">Загрузка…</p>
+  if (!data) return <p className="muted loading">Загрузка…</p>
   const { settings, categories, accounts } = data
 
   // the card never shows a day outside the grid: paging picks today in this month, otherwise the month's day

@@ -69,6 +69,7 @@ export function createSupabaseRemote(client: SupabaseClient): SupabaseRemote {
           .gt('rev', last)
           .order('rev', { ascending: true })
           .limit(PAGE)
+          .retry(false) // offline every table would wait 7 s in turn; the scheduler tries again
         if (error) throw new Error(error.message)
         const rows = (data ?? []) as { rev: number }[]
         out.push(...rows)

@@ -136,6 +136,14 @@ describe('Report', () => {
     expect(screen.queryByText(/больше, чем|меньше, чем/)).toBeNull()
   })
 
+  it('a month that has not begun is not «на 100% меньше»', async () => {
+    await seedOctober()
+    renderReport()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ноябрь' }))
+    expect(await screen.findByText('Трат пока нет')).toBeTruthy()
+    expect(screen.queryByText(/меньше, чем/)).toBeNull()
+  })
+
   it('«Все» = «Я» + «Маша» by total and by every category; «Все» rows carry «Я $X · Маша $Y»', async () => {
     await seedTwoPeople()
     renderReport()

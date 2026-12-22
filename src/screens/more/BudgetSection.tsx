@@ -77,7 +77,7 @@ export function BudgetSection({
   }
 
   const commitReserve = () => {
-    if (!reserveOk) return setError('Введите сумму')
+    if (!reserveOk) return setError('Введи сумму')
     setError('')
     const value = round2(typed)
     setReserve(fmtReserve(value))

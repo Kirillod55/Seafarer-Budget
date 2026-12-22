@@ -111,7 +111,12 @@ describe('Мастер первого запуска', () => {
     click('Один баланс')
     fireEvent.change(await screen.findByLabelText('Сумма'), { target: { value: 'много' } })
     click('Дальше')
-    expect(await screen.findByText('Введите сумму числом, например 5000')).toBeTruthy()
+    expect(await screen.findByText('Введи сумму числом, например 5000')).toBeTruthy()
+    const sum = screen.getByLabelText('Сумма')
+    expect(sum.getAttribute('aria-invalid')).toBe('true')
+    fireEvent.change(sum, { target: { value: '50' } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(sum.getAttribute('aria-invalid')).toBe('false')
     expect(screen.getByText('Шаг 2 из 3')).toBeTruthy()
 
     click('Назад')

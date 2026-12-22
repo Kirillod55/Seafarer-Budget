@@ -7,6 +7,7 @@ import { DEFAULT_CATEGORIES } from '@shared/defaults.ts'
 import { money } from '@shared/format.ts'
 import type { Settings, SoftDeletable, Transaction } from '@shared/types.ts'
 import { RESTORE_MS, restorable, selectForWipe, wipeFrom, type WipeKind, type WipeScope } from '@shared/wipe.ts'
+import { live } from '../../db/local.ts'
 import { useApp } from '../../context.tsx'
 import { csvFileName, downloadCsv, toCsv } from '../../export.ts'
 import { Morph } from '../../ui/Morph.tsx'
@@ -122,7 +123,7 @@ export function WipeSection({ settings, today }: { settings: Settings; today: st
 
   const data = useLiveQuery(async () => {
     const [txs, goals, limits, categories, last] = await Promise.all([
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.goals.filter(alive).count(),
       db.limits.filter(alive).count(),
       db.categories.filter((c) => alive(c) && !STANDARD.has(c.name)).count(),

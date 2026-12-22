@@ -109,7 +109,7 @@ export function Picker({
     return () => window.removeEventListener('resize', off)
   })
 
-  const menuOptions = cur && allowOther ? [...list, { value: OTHER, label: 'Другая валюта…', sub: 'Ввести код вручную, например GEL' }] : list
+  const menuOptions = cur && allowOther ? [...list, { value: OTHER, label: 'Другая валюта…', sub: 'Код, например GEL' }] : list
 
   return (
     <>

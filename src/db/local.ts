@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import { liveRows } from '@shared/alive.ts'
 import { DEFAULT_SETTINGS } from '@shared/defaults.ts'
 import type {
   Account,
@@ -99,3 +100,6 @@ export function createDb(name: string): LocalDb {
 
 export const db: LocalDb = createDb('seafarer-budget')
 
+
+/** All live rows of a table, read in one go: `filter(alive).toArray()` walks a cursor row by row, seconds in WebKit. */
+export const live = <T extends { deleted: boolean; deleted_at?: string | null }>(table: Table<T, string>) => table.toArray().then(liveRows)

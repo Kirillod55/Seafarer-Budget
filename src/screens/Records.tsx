@@ -5,6 +5,7 @@ import { UNCATEGORIZED } from '@shared/calc.ts'
 import { localDate, monthOf } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
+import { live } from '../db/local.ts'
 import { DayGroups } from '../components/DayGroups.tsx'
 import { useApp } from '../context.tsx'
 import { byWho, categoryOf, partnerLabel, whoOptions } from '../lib/records.ts'
@@ -33,7 +34,7 @@ export function Records() {
   const data = useLiveQuery(async () => {
     const [settings, txs, categories, accounts] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.categories.toArray(),
       db.accounts.toArray(),
     ])
@@ -69,7 +70,7 @@ export function Records() {
   }
   const [, m] = month.split('-').map(Number)
 
-  let body = <p className="muted pad">Загрузка…</p>
+  let body = <p className="muted loading">Загрузка…</p>
   if (data) {
     const { settings, txs, categories, accounts } = data
     const today = localDate(now(), settings?.timezone ?? 'UTC')

@@ -89,6 +89,14 @@
   gap: 10px;
 }
 
+/* the narrowest phones: the currency code keeps its three letters */
+@media (max-width: 359px) {
+  .wzrow {
+    grid-template-columns: minmax(0, 1fr) 122px 44px;
+    gap: 6px;
+  }
+}
+
 /* a label for screen readers only (the extra rows show none, as in the prototype) */
 .wz .sr {
   position: absolute;

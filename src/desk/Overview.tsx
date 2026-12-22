@@ -8,6 +8,7 @@ import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
 import { ratesView } from '@shared/ratesText.ts'
 import type { Category, Transaction } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { RatesCard } from '../components/RatesCard.tsx'
 import { useApp } from '../context.tsx'
 import { BANK_RATES_KEY, freshBankRates } from '../lib/bank-rates.ts'
@@ -47,11 +48,11 @@ export function Overview({ today }: { today: string }) {
   const data = useLiveQuery(async () => {
     const [settings, txs, categories, goals, moves, limits, rates, bankMeta] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.categories.toArray(),
-      db.goals.filter(alive).toArray(),
-      db.goal_moves.filter(alive).toArray(),
-      db.limits.filter(alive).toArray(),
+      live(db.goals),
+      live(db.goal_moves),
+      live(db.limits),
       db.fx_rates.toArray(),
       db.meta.get(BANK_RATES_KEY),
     ])

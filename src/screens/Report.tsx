@@ -6,6 +6,7 @@ import { categoryStyle } from '@shared/defaults.ts'
 import { localDate, monthOf } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
+import { live } from '../db/local.ts'
 import { Donut, type DonutPart } from '../components/Donut.tsx'
 import { TxRow, capitalize } from '../components/TxRow.tsx'
 import { useApp } from '../context.tsx'
@@ -17,6 +18,7 @@ import { MONTHS_IN, MONTHS_NOM, monthTitle, plural, shiftMonth } from '../ui/dat
 import { ChevronLeft, ChevronRight } from '../ui/icons.ts'
 import { Segmented } from '../ui/Segmented.tsx'
 import { useDayTick } from '../ui/useDayTick.ts'
+import { useFlip } from '../ui/useFlip.ts'
 import { useRecordSheet } from './RecordSheet.tsx'
 import './report.css'
 
@@ -53,7 +55,7 @@ export function Report() {
   const data = useLiveQuery(async () => {
     const [settings, txs, categories, accounts] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.categories.toArray(),
       db.accounts.toArray(),
     ])
@@ -65,6 +67,7 @@ export function Report() {
   const [chosen, setChosen] = useState<string | null>(null)
   const [who, setWho] = useState<Who>('all')
   const [active, setActive] = useState<number | null>(null)
+  const screenRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const topId = useId()
 
@@ -74,8 +77,10 @@ export function Report() {
 
   // ‹ ›: the cards slide in from the side the month was paged to
   const slideFrom = useSlideIn(gridRef, month)
+  // «Все / Я / Маша»: the list gets longer or shorter, the blocks under it glide
+  useFlip(screenRef, [who], !!data)
 
-  if (!data) return <p className="muted pad">Загрузка…</p>
+  if (!data) return <p className="muted loading">Загрузка…</p>
   const { settings, txs, categories, accounts } = data
   if (!settings) return <p className="muted pad">Сначала завершите настройку</p>
 
@@ -96,7 +101,7 @@ export function Report() {
   const prev = shiftMonth(month, -1)
   const report = monthReport(byWho(txs, who), month)
   const total = report.totalUsd
-  const cmp = comparison(total, report.prevTotalUsd, prev)
+  const cmp = month > current && total === 0 ? { text: 'Трат пока нет', cls: '' } : comparison(total, report.prevTotalUsd, prev)
 
   // her share of each category and of the month (for «Все»)
   const her = monthReport(byWho(txs, 'partner'), month)
@@ -127,7 +132,7 @@ export function Report() {
   const seg = <Segmented label="Чьи траты" options={whoOptions(partner)} value={who} onChange={pickWho} />
 
   return (
-    <div className="report">
+    <div ref={screenRef} className="report">
       <NavBar
         title={monthTitle(month)}
         leading={
@@ -145,7 +150,7 @@ export function Report() {
       />
 
       <div ref={gridRef} className="rgrid">
-        <section className="card rchart" aria-label="Расходы по категориям">
+        <section className="card rchart" data-flip-key="chart" aria-label="Расходы по категориям">
           <span className="kick">Расходы по категориям</span>
           {total > 0 ? (
             <div className="donut" onMouseLeave={() => setActive(null)}>
@@ -198,7 +203,7 @@ export function Report() {
           )}
         </section>
 
-        <div className="rstats">
+        <div className="rstats" data-flip-key="stats">
           <button type="button" className="rtile rlink" aria-label={`${totalLabel}: все записи месяца`} onClick={() => openRecords(null)}>
             <Go />
             <span className="kick">{totalLabel}</span>
@@ -248,7 +253,7 @@ export function Report() {
       </div>
 
       {topListed.length > 0 && (
-        <section className="rtop" aria-labelledby={topId}>
+        <section className="rtop" data-flip-key="top" aria-labelledby={topId}>
           <h2 id={topId} className="section">
             Самые крупные траты
           </h2>

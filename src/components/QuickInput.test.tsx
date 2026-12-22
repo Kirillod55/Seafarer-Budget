@@ -54,6 +54,13 @@ describe('QuickInput', () => {
     expect(addTransaction.mock.calls[0][0].category_id).toBe(other.id)
   })
 
+  it('an empty field: «Записать» puts the cursor in it', async () => {
+    const { input, submit, addTransaction } = await setup()
+    submit('')
+    expect(document.activeElement).toBe(input)
+    expect(addTransaction).not.toHaveBeenCalled()
+  })
+
   it('«кофе» without an amount → hint with an example, nothing is saved', async () => {
     const { input, submit, addTransaction } = await setup()
 

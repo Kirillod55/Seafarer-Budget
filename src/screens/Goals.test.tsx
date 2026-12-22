@@ -93,8 +93,8 @@ describe('Goals', () => {
     renderGoals()
     fireEvent.click(await screen.findByRole('button', { name: 'Добавить' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Создать' }))
-    expect(await screen.findByText('Введите название')).toBeTruthy()
-    expect(screen.getByText('Введите сумму')).toBeTruthy()
+    expect(await screen.findByText('Введи название')).toBeTruthy()
+    expect(screen.getByText('Введи сумму')).toBeTruthy()
     expect(await env.db.goals.count()).toBe(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }))
@@ -224,14 +224,14 @@ describe('Goals', () => {
     expect(await env.db.goal_moves.toArray()).toMatchObject([{ amount_usd: 50 }])
   })
 
-  it('an empty or zero amount is rejected with «Введите сумму»', async () => {
+  it('an empty or zero amount is rejected with «Введи сумму»', async () => {
     await seed()
     await newGoal()
     renderGoals()
 
     await move('Отложить', '0')
 
-    expect(await screen.findByText('Введите сумму')).toBeTruthy()
+    expect(await screen.findByText('Введи сумму')).toBeTruthy()
     expect(await env.db.goal_moves.count()).toBe(0)
   })
 

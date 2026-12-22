@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
 import { localDate } from '@shared/dates.ts'
+import { live } from '../db/local.ts'
 import { useApp } from '../context.tsx'
 import { useDesk } from '../desk/layout.ts'
 import { NavBar } from '../nav/NavBar.tsx'
@@ -44,12 +45,12 @@ export function More({ onSignOut }: { onSignOut(): void }) {
   const data = useLiveQuery(async () => {
     const [settings, txs, rates, moves, goals, accounts, categories] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.fx_rates.toArray(),
-      db.goal_moves.filter(alive).toArray(),
-      db.goals.filter(alive).toArray(),
-      db.accounts.filter(alive).toArray(),
-      db.categories.filter(alive).toArray(),
+      live(db.goal_moves),
+      live(db.goals),
+      live(db.accounts),
+      live(db.categories),
     ])
     return { settings, txs, rates, moves, goals, accounts, categories }
   }, [db])
@@ -58,7 +59,7 @@ export function More({ onSignOut }: { onSignOut(): void }) {
     return (
       <>
         <NavBar title={title} />
-        <p className="muted pad">Загрузка…</p>
+        <p className="muted loading">Загрузка…</p>
       </>
     )
   const { settings, txs, rates, moves, goals, accounts, categories } = data

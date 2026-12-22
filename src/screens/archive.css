@@ -4,7 +4,8 @@
  * name; the confirm line under the row. Colours only from tokens.
  */
 
-.archive {
+/* div: the swipe button «В архив» is .act.archive */
+div.archive {
   display: flex;
   flex-direction: column;
   gap: 12px;

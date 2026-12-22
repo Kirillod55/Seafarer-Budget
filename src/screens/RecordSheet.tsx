@@ -5,6 +5,7 @@ import { balanceUsd, balances } from '@shared/calc.ts'
 import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import type { Account, Author, Category, FxRate, Settings, Transaction } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { useApp } from '../context.tsx'
 import { parseAmount } from '../lib/amount.ts'
 import { partnerLabel } from '../lib/records.ts'
@@ -15,6 +16,7 @@ import { Segmented } from '../ui/Segmented.tsx'
 import { Sheet, type SheetHandle } from '../ui/Sheet.tsx'
 import { currentLayout } from '../desk/layout.ts'
 import { useToast } from '../ui/Toast.tsx'
+import { useFlip } from '../ui/useFlip.ts'
 import './record.css'
 
 const FAILED = 'Не получилось — попробуй ещё раз'
@@ -87,7 +89,7 @@ export function RecordSheet({ id, open = true, onClose }: { id?: string; open?: 
       db.categories.toArray(), // all of them: a record may point at one in the bin
       db.accounts.filter(alive).sortBy('sort'),
       id ? db.transactions.get(id) : Promise.resolve(undefined),
-      db.transactions.filter(alive).toArray(), // for the account balances in the «Счёт» menu
+      live(db.transactions), // for the account balances in the «Счёт» menu
       db.fx_rates.toArray(),
     ])
     return { settings, categories, accounts, tx: tx && alive(tx) ? tx : null, txs, rates }
@@ -154,6 +156,7 @@ function RecordForm({
   const toast = useToast()
   const sheet = useRef<SheetHandle>(null)
   const amountRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLDivElement>(null)
   const catLabel = useId()
   const multi = settings.accounts_mode === 'multi'
   const isEdit = existing !== null
@@ -168,6 +171,8 @@ function RecordForm({
   const partner = partnerLabel(settings.partner_name)
 
   const [kind, setKind] = useState<Kind>(existing?.kind === 'income' ? 'income' : 'expense')
+  // «Расход / Доход» have a different number of categories: the sheet glides to its new height
+  useFlip(formRef, [kind])
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '')
   const [currency, setCurrency] = useState(existing?.currency ?? settings.default_currency)
   // the record's own category stays even when it is archived or in the bin — saving must not drop it to null
@@ -207,7 +212,7 @@ function RecordForm({
   async function save(): Promise<boolean> {
     const value = parseAmount(amount)
     const next: typeof errors = {}
-    if (!fixed && (adjustment ? !(Number.isFinite(value) && value !== 0) : !(value > 0))) next.amount = 'Введите сумму'
+    if (!fixed && (adjustment ? !(Number.isFinite(value) && value !== 0) : !(value > 0))) next.amount = 'Введи сумму'
     if (!date) next.date = 'Укажите дату'
     setErrors(next)
     if (next.amount || next.date) return false
@@ -297,7 +302,7 @@ function RecordForm({
       title={isEdit ? 'Запись' : 'Новая запись'}
       trailing={{ label: isEdit ? 'Готово' : 'Добавить', run: save }}
     >
-      <div className="rec">
+      <div ref={formRef} className="rec">
         {plain && (
           <Segmented
             label="Тип записи"
@@ -361,7 +366,7 @@ function RecordForm({
         )}
 
         {plain && (
-          <div className="fld">
+          <div className="fld" data-flip-key="category">
             <span className="flabel" id={catLabel}>
               Категория
             </span>

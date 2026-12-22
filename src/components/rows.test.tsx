@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useLiveQuery } from 'dexie-react-hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Account, Category, Transaction } from '@shared/types.ts'
-import { useApp, type AppContextValue } from '../context.tsx'
+import { AppProvider, useApp, type AppContextValue } from '../context.tsx'
 import { TEST_TODAY, makeEnv, renderWithApp, reducedMotion } from '../test-utils.tsx'
 import { SwipeRow } from '../ui/SwipeRow.tsx'
 import { ToastHost } from '../ui/Toast.tsx'
@@ -150,6 +150,43 @@ afterEach(() => {
 })
 
 describe('TxRow and DayGroups', () => {
+  it('one record goes or comes back: the rows below glide from where they stood; the first row leaves the heading alone', () => {
+    reducedMotion(false)
+    // rows of 60 px, one under another
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return { top: [...document.querySelectorAll('.group > *')].indexOf(this) * 60 } as DOMRect
+    })
+    const glides: [cls: string, from: unknown][] = []
+    Element.prototype.animate = function (this: Element, frames) {
+      const from = (frames as Keyframe[])[0].marginTop
+      if (from !== undefined) glides.push([this.classList.contains('daygroup') ? 'day' : 'row', from])
+      return { cancel() {} } as Animation
+    }
+    const a = tx({ id: 'a', created_at: '2026-10-21T12:00:00.000Z' })
+    const b = tx({ id: 'b' })
+    const old = tx({ id: 'old', date: '2026-10-19' })
+    const list = (txs: Transaction[]) => (
+      <AppProvider value={env}>
+        <DayGroups txs={txs} categories={[cafe]} accounts={[main]} partnerName={null} onOpen={() => {}} today={TEST_TODAY} />
+      </AppProvider>
+    )
+    try {
+      const { rerender } = render(list([old, b, a]))
+      const show = (txs: Transaction[]) => {
+        glides.length = 0
+        rerender(list(txs))
+        return [...glides]
+      }
+      expect(show([b, old])).toEqual([['row', '60px']])
+      expect(show([b, a, old])).toEqual([['row', '-60px']])
+      expect(show([a, old])).toEqual([['day', '60px']]) // the last row of the day went: the next day moves
+      expect(show([])).toEqual([]) // more than one: no glide
+    } finally {
+      rect.mockRestore()
+      delete (Element.prototype as Partial<Element>).animate
+    }
+  })
+
   it('her record shows her initial on the icon and «Маша · Кофе»; mine has no mark', async () => {
     await seed([
       tx({ id: 't1', author: 'partner', note: 'кофе' }),

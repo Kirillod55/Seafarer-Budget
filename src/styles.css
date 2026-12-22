@@ -22,9 +22,25 @@ body,
   text-align: center;
 }
 
-.pad,
 .error {
   color: var(--danger);
+}
+
+/* a screen that is only a line of text yet: below the iPhone clock, not under it */
+.screen > .pad,
+.screen > .loading {
+  padding-top: calc(var(--safe-top, 0px) + 12px);
+}
+
+/* «Загрузка…» shows only when the wait is long enough to notice: no flash on every tab */
+.loading {
+  animation: loadingIn 0.25s 0.35s backwards;
+}
+
+@keyframes loadingIn {
+  from {
+    opacity: 0;
+  }
 }
 
 /* the plain pages outside the tabs: «Нет подключения к Supabase», «Нужен интернет для первого запуска» */

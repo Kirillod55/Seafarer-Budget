@@ -23,6 +23,16 @@ describe('FirstRunGate', () => {
     expect(screen.queryByText('приложение')).toBeNull()
   })
 
+  it('says that the data is loading while the first sync runs, instead of an empty screen', async () => {
+    renderWithApp(
+      <FirstRunGate syncOnce={() => new Promise(() => {})}>
+        <p>приложение</p>
+      </FirstRunGate>,
+      makeEnv(),
+    )
+    expect((await screen.findByRole('status')).textContent).toBe('Загружаю данные…')
+  })
+
   it('renders the app when settings already exist', async () => {
     const env = makeEnv()
     await env.repo.initDefaults('single', [{ currency: 'UAH', amount: 100 }])

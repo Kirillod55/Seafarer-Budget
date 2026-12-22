@@ -4,8 +4,8 @@ import { Authed } from './Authed.tsx'
 import { Login } from './screens/Login.tsx'
 import { supabase } from './supabase.ts'
 
-const NO_CONNECTION = 'Нет связи с сервером, попробуйте позже'
-const BAD_CREDENTIALS = 'Не удалось войти: проверьте почту и пароль'
+const NO_CONNECTION = 'Нет связи с сервером, попробуй позже'
+const BAD_CREDENTIALS = 'Не удалось войти: проверь почту и пароль'
 
 /** supabase-js keeps the session under `sb-<project-ref>-auth-token`; it survives an expired access token. */
 export function hasStoredSession(): boolean {
@@ -43,7 +43,8 @@ export function isNetworkError(e: unknown): boolean {
 type AuthState = 'checking' | 'in' | 'out'
 
 export default function App() {
-  const [auth, setAuth] = useState<AuthState>(supabase ? 'checking' : 'out')
+  // a stored session opens the app at once: offline with an expired token getSession() keeps trying for up to 30 s
+  const [auth, setAuth] = useState<AuthState>(supabase ? (hasStoredSession() ? 'in' : 'checking') : 'out')
 
   useEffect(() => {
     if (!supabase) return

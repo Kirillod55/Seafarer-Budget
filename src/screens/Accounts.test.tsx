@@ -112,7 +112,7 @@ describe('Счета: cards', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Новый счёт' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Создать' }))
-    expect(await screen.findByText('Введите название')).toBeTruthy()
+    expect(await screen.findByText('Введи название')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'наличные' } })
     fireEvent.click(screen.getByRole('button', { name: 'Создать' }))
@@ -274,11 +274,11 @@ describe('Счета: operations', () => {
     expect((screen.getByLabelText('Сумма') as HTMLInputElement).value).toBe('')
   })
 
-  it('transfer with an empty amount is refused with «Введите сумму»', async () => {
+  it('transfer with an empty amount is refused with «Введи сумму»', async () => {
     await seed()
     renderAccounts()
     fireEvent.click(await screen.findByRole('button', { name: 'Перевести' }))
-    expect(await screen.findByText('Введите сумму')).toBeTruthy()
+    expect(await screen.findByText('Введи сумму')).toBeTruthy()
     expect(await kindCount('transfer')).toBe(0)
   })
 
@@ -326,7 +326,7 @@ describe('Счета: operations', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Обмен' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Обменять' }))
-    expect(await screen.findByText('Введите обе суммы')).toBeTruthy()
+    expect(await screen.findByText('Введи обе суммы')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Отдал'), { target: { value: '100' } })
     fireEvent.change(screen.getByLabelText('Получил'), { target: { value: '100' } })

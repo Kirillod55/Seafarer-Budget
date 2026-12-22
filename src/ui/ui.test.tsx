@@ -735,6 +735,37 @@ describe('useFlip', () => {
     })
   })
 
+  it('a removed table row melts away with the column widths it had', () => {
+    reducedMotion(false)
+    function Rows({ items }: { items: string[] }) {
+      const ref = useRef<HTMLTableSectionElement>(null)
+      useFlip(ref, [items.join()])
+      return (
+        <table>
+          <tbody ref={ref}>
+            {items.map((x) => (
+              <tr key={x} data-flip-key={x}>
+                <td>{x}</td>
+                <td>сумма</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )
+    }
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 40))
+    try {
+      withAnimate(vi.fn(fakeAnim), () => {
+        const { rerender } = render(<Rows items={['A', 'B']} />)
+        rerender(<Rows items={['B']} />)
+        const cells = [...document.querySelectorAll<HTMLElement>('tr.flipghost > td')]
+        expect(cells.map((c) => c.style.width)).toEqual(['120px', '120px'])
+      })
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
   it('a block below one that grows slides from where it stands at t=0, not from beyond the grown block', () => {
     // A tiny layout: blocks stack from the top of the box; Z and B are 40 tall, A grows 200 → 350. Its height
     // animation starts at the old 200, and (as in a browser) the layout follows the animated height.
@@ -783,12 +814,37 @@ describe('useFlip', () => {
     expect(grow?.frames).toEqual([{ height: '200px' }, { height: '350px' }])
     // B stood at 240 (Z 40 + A 200); at t=0 it is at 200 (Z gone, A back at 200): it slides 40 px up from there.
     // Measured against the final layout (A at 350) it would start at -110, on top of A.
-    expect(calls.find((c) => c.key === 'B')?.frames[0]).toEqual({ transform: 'translateY(40px)' })
+    expect(calls.find((c) => c.key === 'B')?.frames[0]).toEqual({ transform: 'translate(0px, 40px)' })
     // A itself moves up by Z's 40
     const slideA = calls.find((c) => c.key === 'A' && c.frames[0].transform)
-    expect(slideA?.frames[0]).toEqual({ transform: 'translateY(40px)' })
+    expect(slideA?.frames[0]).toEqual({ transform: 'translate(0px, 40px)' })
     // the spec's iOS curve
     expect(slideA?.easing).toBe('cubic-bezier(.32,.72,0,1)')
+  })
+
+  it('a card pushed into the next column of a grid slides sideways too', () => {
+    // a row of 100 px wide columns
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const left = (this as HTMLElement).dataset?.flipKey ? [...this.parentElement!.querySelectorAll('[data-flip-key]')].indexOf(this) * 100 : 0
+      return { top: 0, bottom: 40, left, right: left + 100, width: 100, height: 40, x: left, y: 0, toJSON() {} } as DOMRect
+    })
+    const from: Record<string, Keyframe> = {}
+    try {
+      reducedMotion(false)
+      withAnimate(
+        function (this: Element, frames) {
+          from[(this as HTMLElement).dataset?.flipKey ?? 'ghost'] = (frames as Keyframe[])[0]
+          return fakeAnim()
+        },
+        () => {
+          const { rerender } = render(<List items={['A']} />)
+          rerender(<List items={['new', 'A']} />)
+        },
+      )
+    } finally {
+      rect.mockRestore()
+    }
+    expect(from.A).toEqual({ transform: 'translate(-100px, 0px)' })
   })
 
   it('does nothing with Reduce Motion', () => {

@@ -11,10 +11,6 @@
   min-width: 0;
 }
 
-.cats > h1.large {
-  margin: 6px 0 2px;
-}
-
 /* «Добавить» — the screen's main button: lime text */
 .cats .navbtn.strong {
   color: var(--accent-text);

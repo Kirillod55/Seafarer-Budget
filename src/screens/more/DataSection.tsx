@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
-import { alive } from '@shared/alive.ts'
 import { balances } from '@shared/calc.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
 import type { Account, Settings, Transaction } from '@shared/types.ts'
+import { live } from '../../db/local.ts'
 import { useApp } from '../../context.tsx'
 import { csvFileName, downloadCsv, toCsv } from '../../export.ts'
 import { parseAmount } from '../../lib/amount.ts'
@@ -74,7 +74,7 @@ function ReconcileRow({
   async function submit() {
     if (busy) return
     const value = parseAmount(real)
-    if (real.trim() === '' || !Number.isFinite(value)) return setHint({ text: 'Введите сумму', err: true })
+    if (real.trim() === '' || !Number.isFinite(value)) return setHint({ text: 'Введи сумму', err: true })
     if (!accountId) return setHint({ text: 'Нет счёта для сверки', err: true })
     const diff = round2(value - current)
     if (diff === 0) return setHint({ text: 'Всё сходится, корректировка не нужна' })
@@ -222,7 +222,7 @@ export function BackupSection({ today, partnerName }: { today: string; partnerNa
     setBusy(true)
     try {
       const [txs, categories, accounts] = await Promise.all([
-        db.transactions.filter(alive).toArray(),
+        live(db.transactions),
         db.categories.toArray(),
         db.accounts.toArray(),
       ])

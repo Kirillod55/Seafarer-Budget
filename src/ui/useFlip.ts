@@ -27,8 +27,10 @@ import { prefersReducedMotion } from './motion.ts'
 const EASE = 'cubic-bezier(.32,.72,0,1)'
 
 interface Snap {
+  /** the container on screen: one aligned to the right moves sideways when its content gets narrower */
+  left: number
   /** key#n → element and its box relative to the container */
-  map: Map<string, { el: HTMLElement; top: number; left: number; width: number; height: number }>
+  map: Map<string, { el: HTMLElement; top: number; left: number; width: number; height: number; cells?: number[] }>
 }
 
 function blocks(box: HTMLElement): [key: string, el: HTMLElement][] {
@@ -51,9 +53,11 @@ function snap(box: HTMLElement | null): Snap | null {
   const map: Snap['map'] = new Map()
   for (const [k, el] of blocks(box)) {
     const r = el.getBoundingClientRect()
-    map.set(k, { el, top: r.top - b.top, left: r.left - b.left, width: r.width, height: r.height })
+    // a table row that melts away stands outside the table's columns: its cells keep their widths
+    const cells = el instanceof HTMLTableRowElement ? [...el.cells].map((c) => c.getBoundingClientRect().width) : undefined
+    map.set(k, { el, top: r.top - b.top, left: r.left - b.left, width: r.width, height: r.height, cells })
   }
-  return { map }
+  return { left: b.left, map }
 }
 
 function play(box: HTMLElement | null, s: Snap) {
@@ -77,7 +81,7 @@ function play(box: HTMLElement | null, s: Snap) {
   }
   // 2. read where everything stands at t=0, then slide each kept block from its old place; new blocks fade in
   const b = box.getBoundingClientRect()
-  const tops = now.map(([, el]) => el.getBoundingClientRect().top - b.top)
+  const spots = now.map(([, el]) => el.getBoundingClientRect())
   now.forEach(([k, el], i) => {
     const o = s.map.get(k)
     if (!o) {
@@ -90,8 +94,9 @@ function play(box: HTMLElement | null, s: Snap) {
       return
     }
     used.add(k)
-    const dy = o.top - tops[i]
-    if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 360, easing: EASE })
+    const dx = s.left + o.left - spots[i].left
+    const dy = o.top - (spots[i].top - b.top)
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 360, easing: EASE })
   })
   // removed blocks: a copy melts away where the block stood (React has already taken the real one out)
   for (const [k, o] of s.map) {
@@ -116,6 +121,7 @@ function play(box: HTMLElement | null, s: Snap) {
       pointerEvents: 'none',
       zIndex: '1',
     })
+    o.cells?.forEach((w, i) => Object.assign((g.children[i] as HTMLElement).style, { width: `${w}px`, boxSizing: 'border-box' }))
     if (getComputedStyle(box).position === 'static') box.style.position = 'relative'
     box.append(g)
     const a = g.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.98)' }], {

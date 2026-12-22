@@ -45,6 +45,10 @@ describe('PC tables (spec §11 «Таблицы вместо телефонны�
     fireEvent.click(within(row).getByRole('button', { name: 'Удалить' }))
     const conf = table.querySelector<HTMLElement>('tr.confrow')!
     expect(conf.textContent).toContain(`Удалить «${c.name}»?`)
+    // each row and the frame are blocks of useFlip: they glide when a row opens, comes back or goes
+    expect(row.dataset.flipKey).toBe(`c:${c.id}`)
+    expect(conf.dataset.flipKey).toBe(`c:${c.id}-conf`)
+    expect(table.closest('[data-flip-key="table"]')).toBeTruthy()
     fireEvent.click(within(conf).getByRole('button', { name: 'Удалить' }))
     await waitFor(async () => expect((await env.db.categories.get(c.id))!.deleted_at).not.toBeNull())
   })

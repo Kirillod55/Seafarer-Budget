@@ -6,6 +6,7 @@ import { localDate, monthOf } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
 import type { Category, Limit } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { useApp } from '../context.tsx'
 import { useDesk } from '../desk/layout.ts'
 import { parseAmount } from '../lib/amount.ts'
@@ -63,7 +64,7 @@ function NewLimitCard({ choices, amountRef, onClose }: { choices: Category[]; am
   async function submit() {
     if (busy) return
     const value = parseAmount(amount)
-    if (!(value > 0)) return setError('Введите сумму')
+    if (!(value > 0)) return setError('Введи сумму')
     if (!chosen) return setError('Выберите категорию')
     setBusy(true)
     try {
@@ -137,7 +138,7 @@ function EditAmount({ limit, onClose }: { limit: Limit; onClose(): void }) {
   async function submit() {
     if (busy) return
     const value = parseAmount(amount)
-    if (!(value > 0)) return setError('Введите сумму')
+    if (!(value > 0)) return setError('Введи сумму')
     setBusy(true)
     try {
       await save(limit.category_id, value, limit.id)
@@ -205,8 +206,8 @@ export function Limits() {
     const [settings, categories, limits, txs] = await Promise.all([
       db.settings.filter(alive).first(),
       db.categories.filter((c) => alive(c) && !c.archived && c.kind === 'expense').sortBy('sort'),
-      db.limits.filter(alive).toArray(),
-      db.transactions.filter(alive).toArray(),
+      live(db.limits),
+      live(db.transactions),
     ])
     return { settings, categories, limits, txs }
   }, [db])
@@ -255,7 +256,7 @@ export function Limits() {
         }
       />
       {!data ? (
-        <p className="muted">Загрузка…</p>
+        <p className="muted loading">Загрузка…</p>
       ) : !settings ? (
         <p className="muted">Сначала завершите настройку</p>
       ) : (

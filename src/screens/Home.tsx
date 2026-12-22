@@ -7,6 +7,7 @@ import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
 import { ratesView } from '@shared/ratesText.ts'
 import type { Settings } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { DayGroups } from '../components/DayGroups.tsx'
 import { QuickInput } from '../components/QuickInput.tsx'
 import { hideSplash } from '../ui/splash.ts'
@@ -52,9 +53,9 @@ export function Home() {
   const data = useLiveQuery(async () => {
     const [settings, txs, rates, moves, goals, categories, accounts, bankMeta] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.transactions.filter(alive).toArray(),
+      live(db.transactions),
       db.fx_rates.toArray(),
-      db.goal_moves.filter(alive).toArray(),
+      live(db.goal_moves),
       db.goals.toArray(),
       db.categories.toArray(),
       db.accounts.toArray(),

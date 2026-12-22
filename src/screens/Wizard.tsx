@@ -34,7 +34,7 @@ interface Row {
 
 /** «до 5 валют» (spec §4) */
 const MAX_ROWS = 5
-const NOT_A_NUMBER = 'Введите сумму числом, например 5000'
+const NOT_A_NUMBER = 'Введи сумму числом, например 5000'
 const EASE_IN = 'cubic-bezier(.2,.8,.2,1)'
 const EASE_OUT = 'cubic-bezier(.4,0,.2,1)'
 
@@ -146,7 +146,7 @@ function CurrencyRows({
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder="0"
-                  aria-invalid={!!error}
+                  aria-invalid={!!error && Number.isNaN(parseAmount(r.amount))}
                   value={r.amount}
                   onChange={(e) => patch(r.k, { amount: e.target.value })}
                   onKeyDown={enterRuns(onEnter)}
@@ -243,6 +243,12 @@ export function Wizard({ onDone, startAt = 'mode' }: { onDone(): void; startAt?:
   const known = settings?.currencies ?? DEFAULT_SETTINGS.currencies
   const today = localDate(now(), settings?.timezone ?? DEFAULT_SETTINGS.timezone)
 
+  // a change in the rows takes the old error away
+  const editRows = (update: (rows: Row[]) => Row[]) => {
+    setError('')
+    setRows(update)
+  }
+
   const go = (next: Step) => {
     setError('')
     setStep(next)
@@ -279,7 +285,7 @@ export function Wizard({ onDone, startAt = 'mode' }: { onDone(): void; startAt?:
       return setError(NOT_A_NUMBER) // after go(), which clears the error
     }
     const reserveUsd = skip || reserve.trim() === '' ? 0 : parseAmount(reserve)
-    if (!Number.isFinite(reserveUsd) || reserveUsd < 0) return setError('Введите запас числом, например 1000')
+    if (!Number.isFinite(reserveUsd) || reserveUsd < 0) return setError('Введи запас числом, например 1000')
     void run(async () => {
       await repo.initDefaults(mode, opening)
       const s = await db.settings.filter(alive).first()
@@ -358,7 +364,7 @@ export function Wizard({ onDone, startAt = 'mode' }: { onDone(): void; startAt?:
             </p>
             <CurrencyRows
               rows={rows}
-              setRows={setRows}
+              setRows={editRows}
               known={known}
               error={error}
               onEnter={balanceOnly ? finishBalance : toLanding}
@@ -497,7 +503,7 @@ export function Wizard({ onDone, startAt = 'mode' }: { onDone(): void; startAt?:
           'Сколько денег сейчас',
           balanceOnly ? 'Данные удалены. Впиши, сколько денег сейчас, — с этого начнётся баланс.' : 'Начальный остаток — с него начнётся баланс.',
         )}
-        <CurrencyRows rows={rows} setRows={setRows} known={known} error={error} onEnter={balanceOnly ? finishBalance : toLanding} />
+        <CurrencyRows rows={rows} setRows={editRows} known={known} error={error} onEnter={balanceOnly ? finishBalance : toLanding} />
         {mode === 'multi' && !balanceOnly && <p className="label">Всё ляжет на счёт «Основной»; другие счета добавишь в «Счетах».</p>}
       </>
     ) : (

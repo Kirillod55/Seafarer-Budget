@@ -6,6 +6,7 @@ import { addDays, localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
 import type { Goal, GoalMove, Settings } from '@shared/types.ts'
+import { live } from '../db/local.ts'
 import { useApp } from '../context.tsx'
 import { parseAmount } from '../lib/amount.ts'
 import { NavBar } from '../nav/NavBar.tsx'
@@ -59,8 +60,8 @@ function NewGoalCard({ today, onClose }: { today: string; onClose(): void }) {
     if (busy) return
     const value = parseAmount(target)
     const next: typeof errors = {}
-    if (!name.trim()) next.name = 'Введите название'
-    if (!(value > 0)) next.target = 'Введите сумму'
+    if (!name.trim()) next.name = 'Введи название'
+    if (!(value > 0)) next.target = 'Введи сумму'
     if (deadline && deadline < minDeadline) next.deadline = 'Срок — не раньше завтра'
     setErrors(next)
     if (next.name || next.target || next.deadline) return
@@ -174,7 +175,7 @@ function MoveForm({
   async function save(take: boolean) {
     if (busy) return
     const value = parseAmount(amount)
-    if (!(value > 0)) return setError('Введите сумму')
+    if (!(value > 0)) return setError('Введи сумму')
     if (take && !(savedUsd > 0)) return setError('На цели пока ничего нет')
     setBusy(true)
     try {
@@ -327,8 +328,8 @@ export function Goals() {
   const data = useLiveQuery(async () => {
     const [settings, goals, moves] = await Promise.all([
       db.settings.filter(alive).first(),
-      db.goals.filter(alive).toArray(),
-      db.goal_moves.filter(alive).toArray(),
+      live(db.goals),
+      live(db.goal_moves),
     ])
     return { settings, goals, moves }
   }, [db])
@@ -364,7 +365,7 @@ export function Goals() {
         }
       />
       {!data ? (
-        <p className="muted">Загрузка…</p>
+        <p className="muted loading">Загрузка…</p>
       ) : !settings ? (
         <p className="muted">Сначала завершите настройку</p>
       ) : (
