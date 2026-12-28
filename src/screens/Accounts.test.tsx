@@ -69,10 +69,11 @@ describe('Счета: cards', () => {
     renderAccounts()
 
     expect(await screen.findByRole('region', { name: 'Основной' })).toBeTruthy()
-    expect(card('Основной').getByText('₴5,000')).toBeTruthy()
     expect(card('Основной').getByText('≈ $121')).toBeTruthy() // 5000 / 41.2, whole dollars
     expect(card('Основной').getByText('Основной', { selector: '.acard-badge' })).toBeTruthy()
-    expect(card('Наличные').getByText('Пусто')).toBeTruthy()
+    // only the balance: no amounts by currency under it
+    expect(card('Основной').queryByText('₴5,000')).toBeNull()
+    expect(card('Наличные').getByText('≈ $0')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Старый' })).toBeNull()
 
     const sum = within(screen.getByRole('group', { name: 'Сводка' }))
@@ -251,8 +252,8 @@ describe('Счета: operations', () => {
     expect(pane().getByLabelText('Валюта').getAttribute('aria-label')).toBe('Валюта: UAH')
     fireEvent.click(screen.getByRole('button', { name: 'Перевести' }))
 
-    await waitFor(() => expect(card('Наличные').getByText('₴1,000')).toBeTruthy())
-    expect(card('Основной').getByText('₴4,000')).toBeTruthy()
+    await waitFor(() => expect(card('Наличные').getByText('≈ $24')).toBeTruthy())
+    expect(card('Основной').getByText('≈ $97')).toBeTruthy()
     const transfers = await env.db.transactions.filter((t) => t.kind === 'transfer').toArray()
     expect(transfers).toHaveLength(1)
     expect(transfers[0]).toMatchObject({
@@ -305,8 +306,7 @@ describe('Счета: operations', () => {
     expect(screen.getByText(/1 USD = /).textContent).toBe('1 USD = 41.20 UAH · НБУ 41.20 · как у НБУ')
     fireEvent.click(screen.getByRole('button', { name: 'Обменять' }))
 
-    await waitFor(() => expect(card('Основной').getByText('$100')).toBeTruthy())
-    expect(card('Основной').getByText('₴880')).toBeTruthy()
+    await waitFor(async () => expect(await env.db.transactions.filter((t) => t.kind === 'exchange').count()).toBe(1))
     expect((await env.db.transactions.filter((t) => t.kind === 'exchange').first())!).toMatchObject({
       amount: 4120,
       currency: 'UAH',

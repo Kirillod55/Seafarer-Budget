@@ -63,7 +63,6 @@ function deleteBlock(a: Account, txs: Transaction[]): string | null {
 function AccountCard({
   flipKey,
   name,
-  bal,
   usd,
   index,
   single,
@@ -74,7 +73,6 @@ function AccountCard({
   /** the account's id (a rename keeps the block), or 'single' */
   flipKey: string
   name: string
-  bal: Record<string, number>
   usd: number
   index: number
   single: boolean
@@ -83,8 +81,6 @@ function AccountCard({
   onArchive?(): void
 }) {
   const Icon = single ? Wallet : CreditCard
-  // whole amounts, as in the prototype: a currency that rounds to 0 is left out
-  const shown = Object.entries(bal).filter(([, v]) => Math.round(Math.abs(v)) !== 0)
   return (
     <section
       className="acard"
@@ -99,18 +95,7 @@ function AccountCard({
         <span className="acard-name">{name}</span>
         {isDefault && !single && <span className="acard-badge">Основной</span>}
       </div>
-      <div className="acard-bal num">{`≈ ${usdWhole(usd)}`}</div>
-      <div className={`acard-cur${onEdit && onArchive ? ' two' : onEdit ? ' one' : ''}`}>
-        {shown.length ? (
-          shown.map(([cur, v]) => (
-            <span key={cur} className="num">
-              {money(v, cur, { whole: true })}
-            </span>
-          ))
-        ) : (
-          <span>Пусто</span>
-        )}
-      </div>
+      <div className={`acard-bal num${onEdit && onArchive ? ' two' : onEdit ? ' one' : ''}`}>{`≈ ${usdWhole(usd)}`}</div>
       {(onEdit || onArchive) && (
         <span className="acard-acts">
           {onEdit && (
@@ -776,9 +761,9 @@ function RecentOps({ active, multi, ...list }: RecentProps & {
 /*
  * «Счета» (spec §4 «Счета», §11 «Раздел «Счета» — переделан полностью», phone part; prototype accounts()/accCard()):
  * the summary «Всего ≈ · Свободно · В целях»; the accounts as bank cards (own gradient, «Основной» on the default,
- * ≈ $ and the currency pills; «В архив» on the others, the pencil opens the name and the bot aliases), swiping
- * sideways with snapping, the dashed «＋ Новый счёт» last; then one card «Операции» (on the PC: a column of its own). «Один баланс»: one card with
- * every currency and «Обмен · Сверка». Archiving shows «Счёт в архиве · Отменить»; the archive itself is in «Архив».
+ * the balance ≈ $; «В архив» on the others, the pencil opens the name and the bot aliases), swiping
+ * sideways with snapping, the dashed «＋ Новый счёт» last; then one card «Операции» (on the PC: a column of its own). «Один баланс»: one card
+ * and «Обмен · Сверка». Archiving shows «Счёт в архиве · Отменить»; the archive itself is in «Архив».
  */
 export function Accounts() {
   const { db, repo, now } = useApp()
@@ -878,30 +863,26 @@ export function Accounts() {
         <div className="acards" data-no-back-swipe="" data-flip-key="cards">
           {multi ? (
             <>
-              {active.map((a, i) => {
-                const bal = balances(txs, a.id)
-                return (
-                  <AccountCard
-                    key={a.id}
-                    flipKey={a.id}
-                    name={a.name}
-                    bal={bal}
-                    usd={balanceUsd(bal, rates, today)}
-                    index={i}
-                    single={false}
-                    isDefault={a.is_default}
-                    onEdit={() => setPanel({ kind: 'edit', id: a.id })}
-                    onArchive={!a.is_default && canArchive ? () => void archive(a) : undefined}
-                  />
-                )
-              })}
+              {active.map((a, i) => (
+                <AccountCard
+                  key={a.id}
+                  flipKey={a.id}
+                  name={a.name}
+                  usd={balanceUsd(balances(txs, a.id), rates, today)}
+                  index={i}
+                  single={false}
+                  isDefault={a.is_default}
+                  onEdit={() => setPanel({ kind: 'edit', id: a.id })}
+                  onArchive={!a.is_default && canArchive ? () => void archive(a) : undefined}
+                />
+              ))}
               <button type="button" className="acard add" onClick={() => setPanel({ kind: 'new' })}>
                 <Plus aria-hidden="true" strokeWidth={2} />
                 Новый счёт
               </button>
             </>
           ) : (
-            <AccountCard flipKey="single" name="Один баланс" bal={all} usd={total} index={0} single isDefault={false} />
+            <AccountCard flipKey="single" name="Один баланс" usd={total} index={0} single isDefault={false} />
           )}
         </div>
 

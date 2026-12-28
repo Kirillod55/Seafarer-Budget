@@ -1,5 +1,5 @@
 /*
- * «Счета» (prototype v60 accounts()/accCard(): .accsum, .acards, .acard, .acard-top/-ic/-badge/-bal/-cur/-more,
+ * «Счета» (prototype v60 accounts()/accCard(): .accsum, .acards, .acard, .acard-top/-ic/-badge/-bal/-more,
  * .acard.add, .accops, .xrate; spec §11 «Раздел «Счета» — переделан полностью», phone part). Cards carry their colour
  * as --c (tokens --acc-0…5) and white text (--on-acc) on their own gradient, in both themes. Forms reuse the record
  * sheet's .rec .fld/.inp/.grid2 and the goals' .gcard/.gacts/.btn-acc/.btn-gray/.gerr.
@@ -176,28 +176,13 @@
   text-overflow: ellipsis;
 }
 
-.acard-cur {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 0.765rem; /* 13 */
-}
-
 /* room for the buttons in the corner */
-.acard-cur.one {
+.acard-bal.one {
   padding-right: 48px;
 }
 
-.acard-cur.two {
+.acard-bal.two {
   padding-right: 96px;
-}
-
-.acard-cur span {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--acc-chip);
 }
 
 .acard-acts {
