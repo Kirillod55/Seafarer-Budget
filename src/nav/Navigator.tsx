@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ChartPie, Ellipsis, House, Target, type LucideIcon } from '../ui/icons.ts'
 import { useDesk } from '../desk/layout.ts'
 import { useBackSwipe } from './useBackSwipe.ts'
@@ -228,14 +228,19 @@ export function Navigator({
         {desk && sidebar ? (
           sidebar(route, open)
         ) : (
-        <nav className="tabs" aria-label="Разделы">
+        <nav
+          className="tabs"
+          aria-label="Разделы"
+          // the grey bubble glides to this column (nav.css .tabs::before)
+          style={{ '--i': TABS.findIndex((t) => t.id === route.tab) } as CSSProperties}
+        >
           {TABS.map(({ id, label, icon: Icon }) => {
             const active = route.tab === id
             return (
               <button
                 key={id}
                 type="button"
-                className={`tab${active ? ' active' : ''}${active && state.tabChanges > 0 ? ' pop' : ''}`}
+                className={`tab tab-${id}${active ? ' active' : ''}${active && state.tabChanges > 0 ? ' pop' : ''}`}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => switchTab(id)}
               >
@@ -243,7 +248,7 @@ export function Navigator({
                 <span className="tab-ic" key={active ? `on${state.tabChanges}` : 'off'} aria-hidden="true">
                   <Icon strokeWidth={2} />
                 </span>
-                {label}
+                <span className="tab-l">{label}</span>
               </button>
             )
           })}

@@ -240,10 +240,9 @@ describe('tokens.css', () => {
     expect(css.slice(media, fade)).not.toContain('}') // the fade rule is the first thing inside that block
   })
 
-  it('Increase Contrast does not repaint the selected tab', () => {
+  it('Increase Contrast leaves the tab icons alone: they are in the full text colour already', () => {
     const contrast = css.slice(css.indexOf('@media (prefers-contrast: more)'))
-    expect(contrast).toContain('.tab:not(.active)')
-    expect(contrast).not.toMatch(/\.tab\s*[,{]/)
+    expect(contrast).not.toMatch(/\.tab\s*[,{:]/)
   })
 
   it('glass is solid: no backdrop-filter', () => {

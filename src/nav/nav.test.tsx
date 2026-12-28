@@ -79,6 +79,8 @@ describe('Navigator', () => {
     expect(heading()).toBe('Цели')
     expect(activeTab()).toBe('Цели')
     expect(screen.getByRole('button', { name: 'Цели' }).className).toContain('active')
+    // the grey bubble is under the third tab
+    expect(screen.getByRole('navigation', { name: 'Разделы' }).style.getPropertyValue('--i')).toBe('2')
   })
 
   it('push «Категории» from «Ещё» → back returns to «Ещё»', () => {

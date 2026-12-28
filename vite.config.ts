@@ -12,8 +12,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       manifest: {
-        name: 'Seafarer Budget',
-        short_name: 'Бюджет',
+        // iOS squeezes the label under the icon until a plain space vanishes: \u2002 is a wider one
+        name: 'Seafarer\u2002Budget',
+        short_name: 'Seafarer\u2002Budget',
         lang: 'ru',
         display: 'standalone',
         start_url: './',

@@ -31,6 +31,10 @@
   --toast-bg: #FFFFFF;
   --glass-btn: #F2F2F5;
   --bar-bg: #FFFFFF;
+  --dock-bg: rgba(255, 255, 255, .86);
+  --dock-on: #E3E4E9;
+  --dock-edge: rgba(20, 22, 26, .1);
+  --dock-shadow: 0 8px 28px rgba(20, 22, 26, .16);
   --glass-btn-edge: rgba(255, 255, 255, .7);
   --glass-edge: rgba(255, 255, 255, .85);
   --glass-line: rgba(20, 22, 26, .08);
@@ -97,6 +101,10 @@
     --toast-bg: #2A2D33;
     --glass-btn: #1F2126;
     --bar-bg: #0E0F12;
+    --dock-bg: rgba(20, 22, 27, .86);
+    --dock-on: #45484D;
+    --dock-edge: rgba(255, 255, 255, .14);
+    --dock-shadow: 0 8px 28px rgba(0, 0, 0, .45);
     --glass-btn-edge: rgba(255, 255, 255, .14);
     --glass-edge: rgba(255, 255, 255, .22);
     --glass-line: rgba(255, 255, 255, .08);
@@ -130,6 +138,10 @@ html:not(#_)[data-theme="light"] {
   --toast-bg: #FFFFFF;
   --glass-btn: #F2F2F5;
   --bar-bg: #FFFFFF;
+  --dock-bg: rgba(255, 255, 255, .86);
+  --dock-on: #E3E4E9;
+  --dock-edge: rgba(20, 22, 26, .1);
+  --dock-shadow: 0 8px 28px rgba(20, 22, 26, .16);
   --glass-btn-edge: rgba(255, 255, 255, .7);
   --glass-edge: rgba(255, 255, 255, .85);
   --glass-line: rgba(20, 22, 26, .08);
@@ -162,6 +174,10 @@ html:not(#_)[data-theme="dark"] {
   --toast-bg: #2A2D33;
   --glass-btn: #1F2126;
   --bar-bg: #0E0F12;
+  --dock-bg: rgba(20, 22, 27, .86);
+  --dock-on: #45484D;
+  --dock-edge: rgba(255, 255, 255, .14);
+  --dock-shadow: 0 8px 28px rgba(0, 0, 0, .45);
   --glass-btn-edge: rgba(255, 255, 255, .14);
   --glass-edge: rgba(255, 255, 255, .22);
   --glass-line: rgba(255, 255, 255, .08);
@@ -337,12 +353,11 @@ button:focus-visible {
   .t2,
   .muted,
   .small,
-  .section,
-  .tab:not(.active) {
+  .section {
     color: var(--text) !important;
   }
 
   .tabs {
-    border-top: 1px solid var(--text) !important;
+    border: 1px solid var(--text) !important;
   }
 }
