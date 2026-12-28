@@ -597,6 +597,10 @@ html.desk .sheetnav {
   display: flex;
   align-items: center;
   gap: 8px;
+  top: -18px;
+  margin: -18px -22px -8px;
+  padding: 18px 22px 8px;
+  background: var(--card);
 }
 
 html.desk .sheetnav h3 {

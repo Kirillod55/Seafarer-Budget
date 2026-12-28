@@ -127,7 +127,7 @@ export function Calendar() {
       <NavBar
         back={{ label: 'Главная' }}
         title={title}
-        aside={
+        trailing={
           <span className="cal-arrows">
             <button type="button" className="round-btn" aria-label="Предыдущий месяц" onClick={() => pageMonth(-1)}>
               <ChevronLeft aria-hidden="true" strokeWidth={2.4} />

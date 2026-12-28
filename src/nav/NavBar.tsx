@@ -6,13 +6,12 @@ import { useNav, useScreenActive } from './Navigator.tsx'
 /*
  * iOS navigation bar (spec §6 «Назад как в iOS», «Компактная полоса навигации»): the «‹ Ещё» pill and an optional
  * trailing button, the large 32 pt title under it. The bar sticks to the top (below the iPhone notch); once the
- * large title has scrolled under it, the bar turns solid (--bar-bg, a crisp line) with a small centred title.
+ * large title touches it, that title fades out and the bar turns solid (--bar-bg, a crisp line) with a small centred one.
  */
 export function NavBar({
   back,
   title,
   trailing,
-  aside,
   leading,
   heading,
 }: {
@@ -20,8 +19,6 @@ export function NavBar({
   /** the large title's text, and the small centred one once the large title has scrolled under the bar */
   title: string
   trailing?: ReactNode
-  /** buttons on the large title's line, right-aligned (the calendar's ‹ ›) */
-  aside?: ReactNode
   /** replaces the back pill on the bar's left (the report's «‹ Сентябрь») */
   leading?: ReactNode
   /** the large title's content when it is more than text (the category icon and name over «Расходы») */
@@ -41,7 +38,8 @@ export function NavBar({
     const sync = () => {
       const bar = barRef.current
       const h1 = titleRef.current
-      if (bar && h1) setSolid(h1.getBoundingClientRect().bottom < bar.getBoundingClientRect().bottom)
+      // 4 px: the titles stand about that close under the bar on a page that is not scrolled
+      if (bar && h1) setSolid(h1.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 4)
     }
     sync()
     window.addEventListener('scroll', sync, { passive: true })
@@ -74,7 +72,6 @@ export function NavBar({
         </div>
         <div className="dact">
           {leading}
-          {aside}
           {trailing}
         </div>
       </div>
@@ -98,18 +95,9 @@ export function NavBar({
           {title}
         </span>
       </div>
-      {aside ? (
-        <div className="titlerow">
-          <h1 ref={titleRef} className="large" tabIndex={-1}>
-            {heading ?? title}
-          </h1>
-          {aside}
-        </div>
-      ) : (
-        <h1 ref={titleRef} className="large" tabIndex={-1}>
-          {heading ?? title}
-        </h1>
-      )}
+      <h1 ref={titleRef} className="large" tabIndex={-1}>
+        {heading ?? title}
+      </h1>
     </>
   )
 }

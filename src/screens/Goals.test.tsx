@@ -1,7 +1,7 @@
 ﻿import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { reservedUsd, reservingGoalMoves } from '@shared/calc.ts'
-import type { FxRate, Goal, GoalMove } from '@shared/types.ts'
+import type { FxRate, Goal, GoalMove, Settings } from '@shared/types.ts'
 import { Goals, untilMonth } from './Goals.tsx'
 import { Navigator, type Route } from '../nav/Navigator.tsx'
 import { ToastHost } from '../ui/Toast.tsx'
@@ -63,6 +63,25 @@ describe('untilMonth', () => {
     expect(untilMonth('2035-07-14')).toBe('июлю 2035')
     expect(untilMonth('2029-01-01')).toBe('январю 2029')
     expect(untilMonth('2027-05-31')).toBe('маю 2027')
+  })
+})
+
+describe('Goals: more than is free', () => {
+  it('warns before «Отложить» with what is free (balance − goals − reserve), and still saves', async () => {
+    await seed() // 10 000 ₴ = $250
+    const s = (await env.db.settings.toCollection().first())!
+    await env.repo.put<Settings>('settings', { id: s.id, reserve_usd: 100 })
+    const goal = await newGoal()
+    await addMove(goal.id, 50) // free: 250 − 50 − 100 = $100
+    renderGoals()
+    fireEvent.click(await screen.findByRole('button', { name: 'Отложить или забрать' }))
+    const amount = await screen.findByLabelText('Сумма')
+    fireEvent.change(amount, { target: { value: '4000' } })
+    expect(screen.queryByText(/свободно/)).toBeNull()
+    fireEvent.change(amount, { target: { value: '4100' } })
+    expect(screen.getByText('Чтобы отложить, свободно только $100').getAttribute('role')).toBe('status')
+    fireEvent.click(screen.getByRole('button', { name: 'Отложить' }))
+    await waitFor(async () => expect(await env.db.goal_moves.count()).toBe(2))
   })
 })
 

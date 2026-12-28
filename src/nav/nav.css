@@ -30,6 +30,7 @@
   position: sticky;
   top: 0;
   z-index: 15;
+  min-height: calc(44px + env(safe-area-inset-top, 0px)); /* a bar without buttons («Ещё») too */
   margin: 0 -16px;
   padding: calc(4px + env(safe-area-inset-top, 0px)) 16px 4px;
   border-bottom: 1px solid transparent;
@@ -96,9 +97,15 @@
   transform: translate(-50%, -50%);
 }
 
-.screen > h1.large {
+.screen > h1.large,
+.calendar > h1.large {
   margin: 6px 0 14px;
   overflow-wrap: anywhere;
+}
+
+/* its small twin is in the bar: a short page may stop with this one half under the buttons */
+.navbar.solid + h1.large {
+  opacity: 0;
 }
 
 /* the title stands at one height on every screen: these columns add their own gap above it */
@@ -108,20 +115,6 @@
 
 .accs > h1.large {
   margin-top: -8px;
-}
-
-/* the large title with buttons on its line (the calendar's ‹ ›) */
-.titlerow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 6px 0 14px;
-}
-
-.titlerow > h1.large {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* ---------- tabs ---------- */
@@ -302,6 +295,10 @@
 
   .navbar.stick {
     transition: background-color 0.25s var(--ios), border-color 0.25s var(--ios);
+  }
+
+  .navbar + h1.large {
+    transition: opacity 0.2s var(--ios);
   }
 
   .navtitle {

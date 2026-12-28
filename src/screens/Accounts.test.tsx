@@ -275,6 +275,19 @@ describe('Счета: operations', () => {
     expect((screen.getByLabelText('Сумма') as HTMLInputElement).value).toBe('')
   })
 
+  it('a transfer bigger than the account warns before saving, and is still allowed', async () => {
+    await seed()
+    renderAccounts()
+    await screen.findByRole('region', { name: 'Операции' })
+    const amount = screen.getByLabelText('Сумма')
+    fireEvent.change(amount, { target: { value: '5000' } }) // exactly what is there
+    expect(screen.queryByText(/будет минус/)).toBeNull()
+    fireEvent.change(amount, { target: { value: '5100' } })
+    expect(ops().getByText('На счёте ≈ $121 — после перевода будет минус').getAttribute('role')).toBe('status')
+    fireEvent.click(screen.getByRole('button', { name: 'Перевести' }))
+    await waitFor(async () => expect(await kindCount('transfer')).toBe(1))
+  })
+
   it('transfer with an empty amount is refused with «Введи сумму»', async () => {
     await seed()
     renderAccounts()

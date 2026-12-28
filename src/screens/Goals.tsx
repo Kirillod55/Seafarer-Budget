@@ -1,11 +1,11 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
-import { goalProgress } from '@shared/calc.ts'
+import { activeBalances, balanceUsd, goalProgress, reservedUsd, reservingGoalMoves } from '@shared/calc.ts'
 import { addDays, localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
-import type { Goal, GoalMove, Settings } from '@shared/types.ts'
+import type { FxRate, Goal, GoalMove, Settings } from '@shared/types.ts'
 import { live } from '../db/local.ts'
 import { useApp } from '../context.tsx'
 import { parseAmount } from '../lib/amount.ts'
@@ -153,6 +153,8 @@ function NewGoalCard({ today, onClose }: { today: string; onClose(): void }) {
 function MoveForm({
   goal,
   savedUsd,
+  freeUsd,
+  rates,
   settings,
   today,
   onClose,
@@ -160,6 +162,9 @@ function MoveForm({
   goal: Goal
   /** what the goal holds now: «Забрать» stops at 0 (prototype: saved = max(0, saved − amount)) */
   savedUsd: number
+  /** «Свободно»: putting aside more than this gets a warning, not a refusal */
+  freeUsd: number
+  rates: FxRate[]
   settings: Settings
   today: string
   onClose(): void
@@ -171,6 +176,7 @@ function MoveForm({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const currencies = settings.currencies.includes(currency) ? settings.currencies : [...settings.currencies, currency]
+  const over = parseAmount(amount) * (usdRate(rates, currency, today)?.rate ?? 0) > freeUsd + 0.005
 
   async function save(take: boolean) {
     if (busy) return
@@ -230,10 +236,12 @@ function MoveForm({
           />
         </div>
       </div>
-      {error && (
+      {error ? (
         <p className="gerr" role="alert">
           {error}
         </p>
+      ) : (
+        over && <p className="gerr" role="status">{`Чтобы отложить, свободно только ${usd(freeUsd)}`}</p>
       )}
       <div className="gacts">
         <button type="button" className="btn-acc" disabled={busy} onClick={() => void save(false)}>
@@ -253,6 +261,8 @@ function MoveForm({
 function GoalCard({
   goal,
   moves,
+  freeUsd,
+  rates,
   settings,
   today,
   open,
@@ -261,6 +271,8 @@ function GoalCard({
 }: {
   goal: Goal
   moves: GoalMove[]
+  freeUsd: number
+  rates: FxRate[]
   settings: Settings
   today: string
   open: boolean
@@ -296,7 +308,7 @@ function GoalCard({
         <p className="need">{`Нужно откладывать ${usd(p.perMonthNeeded)} в месяц`}</p>
       )}
       {open ? (
-        <MoveForm goal={goal} savedUsd={p.savedUsd} settings={settings} today={today} onClose={() => onPanel(null)} />
+        <MoveForm goal={goal} savedUsd={p.savedUsd} freeUsd={freeUsd} rates={rates} settings={settings} today={today} onClose={() => onPanel(null)} />
       ) : (
         <div className="goalacts">
           <button type="button" className="btn-gray" onClick={() => onPanel({ kind: 'move', goalId: goal.id })}>
@@ -326,12 +338,15 @@ export function Goals() {
   const [panel, setPanel] = useState<Panel>(null)
   const screenRef = useRef<HTMLDivElement>(null)
   const data = useLiveQuery(async () => {
-    const [settings, goals, moves] = await Promise.all([
+    const [settings, goals, moves, txs, accounts, rates] = await Promise.all([
       db.settings.filter(alive).first(),
       live(db.goals),
       live(db.goal_moves),
+      live(db.transactions),
+      db.accounts.toArray(),
+      db.fx_rates.toArray(),
     ])
-    return { settings, goals, moves }
+    return { settings, goals, moves, txs, accounts, rates }
   }, [db])
   useDayTick(now, data?.settings?.timezone)
 
@@ -352,6 +367,11 @@ export function Goals() {
 
   const settings = data?.settings
   const today = localDate(now(), settings?.timezone ?? 'UTC')
+  // the same «Свободно» as on the home screen
+  const freeUsd =
+    data && settings
+      ? Math.max(0, balanceUsd(activeBalances(data.txs, data.accounts), data.rates, today) - reservedUsd(reservingGoalMoves(data.moves, data.goals)) - (settings.reserve_usd ?? 0))
+      : 0
 
   return (
     <div ref={screenRef} className="goals">
@@ -376,6 +396,8 @@ export function Goals() {
               key={g.id}
               goal={g}
               moves={data.moves}
+              freeUsd={freeUsd}
+              rates={data.rates}
               settings={settings}
               today={today}
               open={panel?.kind === 'move' && panel.goalId === g.id}

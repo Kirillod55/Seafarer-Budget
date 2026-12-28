@@ -31,6 +31,7 @@
   margin: 0 auto;
   padding: 6px 16px calc(24px + env(safe-area-inset-bottom, 0px));
   overflow: auto;
+  scroll-padding: 64px 0 16px; /* a focused field stops below the sticky buttons */
   overscroll-behavior: contain;
   background: var(--bg);
   border-radius: 22px 22px 0 0;
@@ -65,12 +66,18 @@
   background: var(--line);
 }
 
+/* stays in sight while a long form scrolls; the margins take back what the padding adds */
 .sheetnav {
+  position: sticky;
+  top: -6px; /* over the sheet's own top padding, where the page would show */
+  z-index: 2;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 8px;
-  margin: -2px 0 0;
+  margin: -8px -16px -8px;
+  padding: 6px 16px 8px;
+  background: var(--bg);
 }
 
 .sheetnav h3 {

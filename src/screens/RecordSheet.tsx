@@ -420,6 +420,11 @@ function RecordForm({
             <div />
           )}
         </div>
+        {date > today && (
+          <p className="rec-err" role="status">
+            Дата в будущем: баланс изменится уже сейчас
+          </p>
+        )}
 
         {existing && fixed && existing.to_account_id && (
           <div className="fld">

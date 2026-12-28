@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -547,5 +548,27 @@ describe('NavBar', () => {
     const small = top().querySelector('.navtitle')!
     expect(small.textContent).toBe('Архив')
     expect(small.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('turns solid as soon as the large title touches the bar: a short page may stop with the title half under it', () => {
+    setup()
+    act(() => nav.switchTab('more'))
+    act(() => nav.push({ tab: 'more', screen: 'archive' }))
+    const bar = top().querySelector<HTMLElement>('.navbar')!
+    const h1 = screen.getByRole('heading', { level: 1 })
+    const at = (y: number, bottom: number) => () => ({ top: y, bottom }) as DOMRect
+    bar.getBoundingClientRect = at(0, 105)
+    h1.getBoundingClientRect = at(111, 146)
+    fireEvent.scroll(window)
+    expect(bar.className).not.toContain('solid')
+    h1.getBoundingClientRect = at(87, 122)
+    fireEvent.scroll(window)
+    expect(bar.className).toContain('solid')
+  })
+
+  it('the bar keeps its height without buttons («Ещё») and the covered large title fades out', () => {
+    const css = readFileSync('src/nav/nav.css', 'utf8')
+    expect(css).toMatch(/\.navbar\.stick \{[^}]*min-height: calc\(44px \+ env\(safe-area-inset-top, 0px\)\)/)
+    expect(css).toMatch(/\.navbar\.solid \+ h1\.large \{[^}]*opacity: 0/)
   })
 })

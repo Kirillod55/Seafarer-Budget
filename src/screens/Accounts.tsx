@@ -352,6 +352,9 @@ function TransferForm({ settings, accounts, txs, rates, today }: OpsProps) {
     setTo(v)
   }
 
+  const have = balanceUsd(balances(txs, fromId), rates, today)
+  const short = round2(parseAmount(amount) * (usdRate(rates, currency, today)?.rate ?? 0)) > have
+
   const save = () =>
     run(async () => {
       const value = parseAmount(amount)
@@ -392,7 +395,13 @@ function TransferForm({ settings, accounts, txs, rates, today }: OpsProps) {
           <Picker id="tr-cur" label="Валюта" kind="currency" value={currency} options={currencyOptions(settings, currency)} onChange={setCurrency} />
         </div>
       </div>
-      {error ? <ErrorLine text={error} /> : <p className="label">{`Сейчас на счёте ≈ ${usdWhole(balanceUsd(balances(txs, fromId), rates, today))}`}</p>}
+      {error ? (
+        <ErrorLine text={error} />
+      ) : short ? (
+        <p className="gerr" role="status">{`На счёте ≈ ${usdWhole(have)} — после перевода будет минус`}</p>
+      ) : (
+        <p className="label">{`Сейчас на счёте ≈ ${usdWhole(have)}`}</p>
+      )}
       <button type="button" className="btn-acc" disabled={busy} onClick={() => void save()}>
         Перевести
       </button>

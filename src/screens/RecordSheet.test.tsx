@@ -353,6 +353,23 @@ describe('RecordSheet', () => {
     expect(tx).toMatchObject({ author: 'partner', archived: false, category_id: expect.any(String) })
   })
 
+  it('a date in the future is allowed, but the form says the balance changes at once', async () => {
+    await seed()
+    renderSheet()
+    const date = await screen.findByLabelText('Дата')
+    expect(screen.queryByText(/Дата в будущем/)).toBeNull()
+    fireEvent.change(date, { target: { value: '2099-05-01' } })
+    expect(screen.getByText('Дата в будущем: баланс изменится уже сейчас').getAttribute('role')).toBe('status')
+    fireEvent.change(date, { target: { value: TEST_TODAY } })
+    expect(screen.queryByText(/Дата в будущем/)).toBeNull()
+  })
+
+  it('«Отмена» and «Добавить» stay in sight while the form scrolls', () => {
+    const css = readFileSync('src/ui/sheet.css', 'utf8')
+    expect(css).toMatch(/\n\.sheetnav \{[^}]*position: sticky;[^}]*top: -6px;/)
+    expect(css).toMatch(/\n\.sheet \{[^}]*scroll-padding: /) // a focused field does not hide under them
+  })
+
   it('editing can reassign a record to the partner and back', async () => {
     await seed()
     await env.db.transactions.update(existing.id, { author: 'partner' })
