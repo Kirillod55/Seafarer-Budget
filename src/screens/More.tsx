@@ -154,6 +154,7 @@ export function More({ onSignOut }: { onSignOut(): void }) {
         <button type="button" className="btn-gray danger msignout" onClick={onSignOut}>
           Выйти
         </button>
+        <p className="label mver">{`Версия ${__APP_VERSION__}`}</p>
       </div>
     </>
   )

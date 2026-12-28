@@ -514,3 +514,8 @@
     color: var(--text);
   }
 }
+
+/* the version at the end of «Ещё»: how to tell which one the phone has */
+.mver {
+  text-align: center;
+}

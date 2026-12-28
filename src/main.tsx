@@ -24,12 +24,20 @@ if (isTauri()) {
   updater.start()
 } else {
   // The record sheet (stage 2) sets data-editing="1" on <html> while it is open; until then this is always false.
+  let sw: ServiceWorkerRegistration | undefined
   const gate = createUpdateGate({
     doc: document,
     isEditing: () => document.documentElement.dataset.editing === '1',
     apply: () => void updateSW(true),
+    check: () => void sw?.update().catch(() => {}), // offline: next time
   })
-  const updateSW = registerSW({ immediate: true, onNeedRefresh: gate.onNeedRefresh })
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh: gate.onNeedRefresh,
+    onRegisteredSW: (_url, r) => {
+      sw = r
+    },
+  })
 }
 
 applyTextScale()
