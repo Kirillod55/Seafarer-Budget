@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { ChartPie, Ellipsis, House, Target, type LucideIcon } from '../ui/icons.ts'
 import { useDesk } from '../desk/layout.ts'
 import { useBackSwipe } from './useBackSwipe.ts'
+import { useBarAway } from './useBarAway.ts'
 import './nav.css'
 
 /*
@@ -119,6 +120,7 @@ export function Navigator({
   const els = useRef(new Map<number, HTMLElement>())
   const underRef = useRef<HTMLElement | null>(null)
   const scrimRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLElement>(null)
   const [topEl, setTopEl] = useState<HTMLElement | null>(null)
   const navigated = useRef(onNavigate)
   navigated.current = onNavigate
@@ -191,6 +193,8 @@ export function Navigator({
     if (transition !== 'tab') (el?.querySelector<HTMLElement>('h1') ?? el)?.focus({ preventScroll: true })
   }, [top.id])
 
+  useBarAway(barRef, top.id, desk)
+
   useBackSwipe(topEl, {
     enabled: stack.length > 1 && !desk, // no swipes on the PC
     underRef,
@@ -229,6 +233,7 @@ export function Navigator({
           sidebar(route, open)
         ) : (
         <nav
+          ref={barRef}
           className="tabs"
           aria-label="Разделы"
           // the grey bubble glides to this column (nav.css .tabs::before)

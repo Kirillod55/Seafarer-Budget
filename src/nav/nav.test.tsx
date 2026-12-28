@@ -83,6 +83,37 @@ describe('Navigator', () => {
     expect(screen.getByRole('navigation', { name: 'Разделы' }).style.getPropertyValue('--i')).toBe('2')
   })
 
+  it('the bar leaves on a scroll down and comes back on a scroll up, a tap, a new screen; a sheet does not move it', () => {
+    setup()
+    const bar = screen.getByRole('navigation', { name: 'Разделы' })
+    const away = () => bar.hasAttribute('data-away')
+    const scroll = (y: number) => {
+      vi.stubGlobal('scrollY', y)
+      fireEvent.scroll(window)
+    }
+    scroll(8)
+    expect(away()).toBe(false)
+    scroll(200)
+    expect(away()).toBe(true)
+    scroll(195) // a tremble
+    expect(away()).toBe(true)
+    scroll(180)
+    expect(away()).toBe(false)
+    scroll(300)
+    fireEvent.pointerUp(document.body)
+    expect(away()).toBe(false)
+    // a sheet pins the page: the window reads 0, then jumps back
+    document.body.style.position = 'fixed'
+    scroll(0)
+    document.body.style.position = ''
+    scroll(300)
+    expect(away()).toBe(false)
+    scroll(400)
+    expect(away()).toBe(true)
+    act(() => nav.switchTab('goals'))
+    expect(away()).toBe(false)
+  })
+
   it('push «Категории» from «Ещё» → back returns to «Ещё»', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Ещё' }))

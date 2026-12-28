@@ -57,6 +57,17 @@
         height: env(safe-area-inset-top, 0px);
         background: var(--sp-band);
       }
+      /* From the iPhone's home screen the page starts shorter than the screen by the status bar, and a strip stays under
+         everything until the content is taller than that. Only 100vh is the whole screen from the start. */
+      @media (display-mode: standalone) {
+        html {
+          min-height: 100vh;
+        }
+        #splash {
+          bottom: auto;
+          height: 100vh;
+        }
+      }
       #splash.out {
         opacity: 0;
         transform: scale(1.03);

@@ -122,6 +122,8 @@ describe('useTheme', () => {
     expect(html).toContain('name="apple-mobile-web-app-status-bar-style" content="black-translucent"')
     expect(css).toMatch(/body::before,\s*\.wzlayer::before[^}]*height: env\(safe-area-inset-top/)
     expect(html).toMatch(/#splash::before[^}]*height: env\(safe-area-inset-top/)
+    // the launch covers the whole screen: at the start only 100vh is its real height
+    expect(html).toMatch(/\(display-mode: standalone\) \{\s*html \{\s*min-height: 100vh;\s*\}\s*#splash \{\s*bottom: auto;\s*height: 100vh;/)
     expect(readFileSync('src/ui/pull.css', 'utf8')).toMatch(/\.ptr-wrap[^}]*padding-top: env\(safe-area-inset-top/)
   })
 

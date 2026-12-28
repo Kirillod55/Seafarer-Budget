@@ -147,6 +147,11 @@
   backdrop-filter: blur(14px) saturate(1.5);
 }
 
+/* the page is read downwards (useBarAway); a keyboard or VoiceOver focus keeps the bar */
+.tabs[data-away]:not(:has(:focus-visible)) {
+  transform: translateY(calc(100% + 40px));
+}
+
 .tabs::before {
   content: '';
   position: absolute;
@@ -285,6 +290,10 @@
 
   .tab-ic {
     transition: transform 0.2s var(--ios);
+  }
+
+  .tabs {
+    transition: transform 0.4s var(--ios);
   }
 
   .tabs::before {
