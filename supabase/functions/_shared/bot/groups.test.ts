@@ -4,6 +4,7 @@ import { asMessage, buttons, cat, cb, MemStore, msg, NOW, OWNER, PARTNER, run, S
 import type { Account } from '../types.ts'
 
 const acc = (id: string, name: string, sort: number): Account => ({ id, deleted: false, name, aliases: [], is_default: sort === 0, archived: false, sort })
+const CAR = { id: 'g1', deleted: false, deleted_at: null, deleted_batch: null, name: 'Машина', target_usd: 1000, deadline: null, archived: false }
 const multi = (s: MemStore) => {
   s.settingsRow = { ...SETTINGS, accounts_mode: 'multi', partner_name: 'Маша' }
   s.accountRows = [acc('acc1', 'Основной', 0), acc('acc2-cash-0000', 'Наличные', 1), acc('acc3-mono-0000', 'Монобанк', 2)]
@@ -109,12 +110,35 @@ describe('money between accounts (group 1–2)', () => {
     expect(textOf(await run(s, msg('на руках 3500$')))).toContain('Всё сходится')
   })
 
+  it('/balance: «Свободно» as on the home screen, without the goals and the reserve, never below 0', async () => {
+    const s = new MemStore()
+    s.settingsRow = { ...SETTINGS, reserve_usd: 1000 }
+    s.txRows = [seedTx({ kind: 'income', amount: 3000, amount_usd: 3000 })]
+    s.goalRows = [CAR]
+    await run(s, msg('цель машина 200$'))
+    const b = textOf(await run(s, msg('/balance')))
+    expect(b).toContain('Запас к посадке: $1,000')
+    expect(b).toContain('Свободно: $1,800')
+    s.settingsRow.reserve_usd = 5000
+    expect(textOf(await run(s, msg('/balance')))).toContain('Свободно: $0')
+  })
+
+  it('a goal gives back no more than it holds', async () => {
+    const s = new MemStore()
+    s.goalRows = [CAR]
+    expect(textOf(await run(s, msg('цель машина -50$')))).toBe('На цели «Машина» пока ничего нет')
+    await run(s, msg('цель машина 200$'))
+    expect(textOf(await run(s, msg('цель машина -500$')))).toContain('Накоплено $0')
+    expect(s.moveRows.map((m) => m.amount_usd)).toEqual([200, -200])
+  })
+
   it('/balance, rate and conversion write nothing', async () => {
     const s = new MemStore()
     s.txRows = [seedTx({ kind: 'income', amount: 1000, amount_usd: 1000 }), seedTx({ kind: 'income', amount: 4120, currency: 'UAH', amount_usd: 100 })]
     const b = textOf(await run(s, msg('/balance')))
     expect(b).toContain('Всего ≈ $1,100')
     expect(b).toContain('Свободно: $1,100')
+    expect(b).not.toContain('Запас')
     expect(textOf(await run(s, msg('курс доллара')))).toContain('$1 = ₴41.20')
     expect(textOf(await run(s, msg('сколько 100 евро в гривнах')))).toBe('€100 = ₴4,490 (курс НБУ на 21 октября)')
     expect(s.txRows).toHaveLength(2)

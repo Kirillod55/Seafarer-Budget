@@ -218,7 +218,9 @@ export async function runGoal(ctx: Ctx, p: { goalName: string; amount: number; c
   }
   const r = usdRate(snap.rates, p.currency, p.date)
   if (!r) return [send(ctx, 'Нет курса для этой валюты')]
-  const amountUsd = round2(p.amount * r.rate)
+  const held = reservedUsd(snap.moves, goal.id)
+  if (p.amount < 0 && held <= 0) return [send(ctx, `На цели «${goal.name}» пока ничего нет`)]
+  const amountUsd = Math.max(round2(p.amount * r.rate), -Math.max(0, held)) // takes back no more than it holds, as in the app
   const move: GoalMove = {
     id: ctx.uuid(), deleted: false, goal_id: goal.id, amount_usd: amountUsd, date: p.date, note: '', author: ctx.author,
     source: 'bot', created_at: ctx.now.toISOString(),

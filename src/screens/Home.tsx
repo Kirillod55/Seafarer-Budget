@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
-import { activeBalances, balanceUsd, dailyBudget, reservingGoalMoves, reservedUsd, type DailyBudget } from '@shared/calc.ts'
+import { activeBalances, balanceUsd, dailyBudget, freeUsd, reservingGoalMoves, reservedUsd, type DailyBudget } from '@shared/calc.ts'
 import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
-import { round2, usdRate } from '@shared/fx.ts'
+import { usdRate } from '@shared/fx.ts'
 import { ratesView } from '@shared/ratesText.ts'
 import type { Settings } from '@shared/types.ts'
 import { live } from '../db/local.ts'
@@ -95,7 +95,7 @@ export function Home() {
   const balance = balanceUsd(bal, rates, today)
   const reserved = reservedUsd(reservingGoalMoves(moves, goals)) // a goal in the bin or the archive reserves nothing
   const reserve = settings.reserve_usd ?? 0
-  const free = Math.max(0, round2(balance - reserved - reserve))
+  const free = freeUsd(balance, reserved, settings)
   const fx = ratesView(rates, today, freshBankRates(data.bankMeta?.value, now().getTime()))
   const noRate = Object.keys(bal).filter((cur) => bal[cur] !== 0 && !usdRate(rates, cur, today))
   const budget = dailyBudget({ txs, rates, accounts, reservedUsd: reserved, settings, today })

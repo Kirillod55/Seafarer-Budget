@@ -16,7 +16,7 @@ import { MONTHS_NOM } from '../ui/dates.ts'
 import { onEnter } from '../ui/keys.ts'
 import { Picker } from '../ui/Picker.tsx'
 import { ProgressBar } from '../ui/ProgressBar.tsx'
-import { useToast } from '../ui/Toast.tsx'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import '../ui/ui.css' // .pill ok / warn / over
 import { useFlip } from '../ui/useFlip.ts'
 import { useDayTick } from '../ui/useDayTick.ts'
@@ -25,7 +25,6 @@ import './record.css'
 import './goals.css'
 import './limits.css'
 
-const FAILED = 'Не получилось — попробуй ещё раз'
 const usd = (n: number) => money(n, 'USD', { whole: true })
 const LEVEL: Record<'ok' | 'warn' | 'over', string> = { ok: 'В норме', warn: 'Почти всё', over: 'Превышен' }
 

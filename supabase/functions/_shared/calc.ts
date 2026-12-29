@@ -98,6 +98,11 @@ export function reservedUsd(moves: GoalMove[], goalId?: string): number {
   )
 }
 
+/** «Свободно» (spec §2): the balance without the goals and the reserve, never below 0. The app and the bot show this one. */
+export function freeUsd(balance: number, reserved: number, s: Pick<Settings, 'reserve_usd'>): number {
+  return Math.max(0, round2(balance - reserved - (s.reserve_usd ?? 0)))
+}
+
 export interface MonthReport {
   totalUsd: number
   prevTotalUsd: number
@@ -180,42 +185,6 @@ export function dailyBudget(input: {
   const leftToday = round2(perDay - spentToday)
   const state = freeMorningUsd <= 0 ? 'reserve' : leftToday < 0 ? 'overspent' : 'ok'
   return { state, days, balanceMorningUsd, freeMorningUsd, perDay, spentToday, leftToday }
-}
-
-export function contractStats(
-  txs: Transaction[],
-  s: Settings,
-  today: string,
-): { earnedUsd: number; savedThisMonthUsd: number; projectedUsd: number | null } {
-  const live = txs.filter(alive)
-  const start = s.contract_start_date
-  const earned = start
-    ? sum(live.filter((t) => t.kind === 'income' && t.date >= start).map((t) => t.amount_usd))
-    : 0
-
-  const month = monthOf(today)
-  const inMonth = live.filter((t) => monthOf(t.date) === month)
-  const saved =
-    sum(inMonth.filter((t) => t.kind === 'income').map((t) => t.amount_usd)) -
-    sum(inMonth.filter((t) => t.kind === 'expense').map((t) => t.amount_usd))
-
-  // projected = projected NET savings over the whole contract:
-  //   net  = income - expense (amount_usd) for start <= date <= today
-  //   pace = net / max(1, days from start to today)
-  //   projected = net + pace * max(0, days from today to end)
-  // Needs both contract_start_date and contract_end_date, otherwise null.
-  // After the end date there are no days left, so projected equals net.
-  let projected: number | null = null
-  if (start && s.contract_end_date) {
-    const inContract = live.filter((t) => t.date >= start && t.date <= today)
-    const net =
-      sum(inContract.filter((t) => t.kind === 'income').map((t) => t.amount_usd)) -
-      sum(inContract.filter((t) => t.kind === 'expense').map((t) => t.amount_usd))
-    const pace = net / Math.max(1, daysBetween(start, today))
-    projected = round2(net + pace * Math.max(0, daysBetween(today, s.contract_end_date)))
-  }
-
-  return { earnedUsd: round2(earned), savedThisMonthUsd: round2(saved), projectedUsd: projected }
 }
 
 export function goalProgress(

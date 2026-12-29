@@ -1,5 +1,5 @@
 // Read-only commands and /undo: /today /week /month /left /balance /goals /limits /export, days to landing.
-import { activeBalances, balances, balanceUsd, goalProgress, limitStatus, monthReport, reservedUsd, reservingGoalMoves } from '../calc.ts'
+import { activeBalances, balances, balanceUsd, freeUsd, goalProgress, limitStatus, monthReport, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { toCsv } from '../csv.ts'
 import { addDays, daysBetween, monthOf, prevMonth } from '../dates.ts'
 import { money } from '../format.ts'
@@ -125,7 +125,8 @@ export async function balance(ctx: Ctx): Promise<BotReply[]> {
   const reserved = reservedUsd(reservingGoalMoves(snap.moves, snap.goals))
   lines.push(`Всего ≈ ${usdWhole(total)}`)
   if (reserved) lines.push(`Отложено в цели: ${usdWhole(reserved)}`)
-  lines.push(`Свободно: ${usdWhole(round2(total - reserved))}`)
+  if (ctx.settings.reserve_usd > 0) lines.push(`Запас к посадке: ${usdWhole(ctx.settings.reserve_usd)}`)
+  lines.push(`Свободно: ${usdWhole(freeUsd(total, reserved, ctx.settings))}`)
   return [send(ctx, `💰 Сколько денег\n${lines.join('\n')}`)]
 }
 

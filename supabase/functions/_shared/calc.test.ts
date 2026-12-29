@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   balances,
   balanceUsd,
-  contractStats,
   dailyBudget,
   goalProgress,
   limitCrossing,
@@ -12,7 +11,7 @@ import {
   reservedUsd,
 } from './calc.ts'
 import { addDays, localDate } from './dates.ts'
-import type { FxRate, Goal, GoalMove, Limit, Settings, Transaction } from './types.ts'
+import type { FxRate, Goal, GoalMove, Limit, Transaction } from './types.ts'
 
 let seq = 0
 function tx(p: Partial<Transaction>): Transaction {
@@ -38,32 +37,6 @@ function tx(p: Partial<Transaction>): Transaction {
     archived: false,
     deleted_at: null,
     deleted_batch: null,
-    ...p,
-  }
-}
-
-function settings(p: Partial<Settings> = {}): Settings {
-  return {
-    id: 's1',
-    deleted: false,
-    base_currency: 'USD',
-    default_currency: 'USD',
-    currencies: ['USD', 'UAH'],
-    accounts_mode: 'single',
-    status: 'home',
-    next_contract_date: null,
-    contract_start_date: null,
-    contract_end_date: null,
-    salary_lag_days: 0,
-    timezone: 'UTC',
-    reserve_usd: 0,
-    partner_name: null,
-    partner_seen_at: null,
-    remind_after_days: 2,
-    last_reminder_at: null,
-    keepalive_at: null,
-    daily_summary_owner: false,
-    daily_summary_partner: false,
     ...p,
   }
 }
@@ -257,69 +230,6 @@ describe('monthReport', () => {
   it('handles January -> previous December', () => {
     const r = monthReport([tx({ amount_usd: 4, date: '2025-12-31' })], '2026-01')
     expect(r.prevTotalUsd).toBe(4)
-  })
-})
-
-describe('contractStats', () => {
-  const s = settings({ contract_start_date: '2026-08-01' })
-  const txs = [
-    tx({ kind: 'income', amount_usd: 1000, date: '2026-07-31' }),
-    tx({ kind: 'income', amount_usd: 2000, date: '2026-08-01' }),
-    tx({ kind: 'income', amount_usd: 500, date: '2026-10-05' }),
-    tx({ kind: 'income', amount_usd: 9999, date: '2026-10-05', deleted: true }),
-    tx({ kind: 'expense', amount_usd: 200, date: '2026-10-06' }),
-    tx({ kind: 'expense', amount_usd: 300, date: '2026-09-06' }),
-  ]
-
-  it('earnedUsd sums income since the contract start', () => {
-    expect(contractStats(txs, s, '2026-10-21').earnedUsd).toBe(2500)
-  })
-
-  it('earnedUsd is 0 without contract start', () => {
-    expect(contractStats(txs, settings(), '2026-10-21').earnedUsd).toBe(0)
-  })
-
-  it('savedThisMonthUsd = income - expense in the current month', () => {
-    expect(contractStats(txs, s, '2026-10-21').savedThisMonthUsd).toBe(300)
-  })
-
-  it('projectedUsd is null without contract_end_date', () => {
-    expect(contractStats(txs, s, '2026-10-21').projectedUsd).toBeNull()
-  })
-
-  describe('projectedUsd (projected net savings over the contract)', () => {
-    // window 2026-09-01..2026-10-01 = 30 days: income 3000, expenses 600 -> net 2400, pace 80/day
-    const wtxs = [
-      tx({ kind: 'income', amount_usd: 3000, date: '2026-09-15' }),
-      tx({ kind: 'expense', amount_usd: 400, date: '2026-09-20' }),
-      tx({ kind: 'expense', amount_usd: 200, date: '2026-10-01' }),
-      tx({ kind: 'income', amount_usd: 7777, date: '2026-08-31' }), // before the contract
-      tx({ kind: 'expense', amount_usd: 7777, date: '2026-10-02' }), // after today
-      tx({ kind: 'expense', amount_usd: 7777, date: '2026-09-10', deleted: true }),
-    ]
-    const cs = (p: Partial<Settings>) =>
-      contractStats(wtxs, settings({ contract_start_date: '2026-09-01', ...p }), '2026-10-01')
-
-    it('net + pace * days left: 2400 + 80 * 90 = 9600', () => {
-      expect(cs({ contract_end_date: '2026-12-30' }).projectedUsd).toBe(9600)
-    })
-
-    it('is null when contract_end_date is missing', () => {
-      expect(cs({ contract_end_date: null }).projectedUsd).toBeNull()
-    })
-
-    it('is null when contract_start_date is missing', () => {
-      const r = contractStats(wtxs, settings({ contract_end_date: '2026-12-30' }), '2026-10-01')
-      expect(r.projectedUsd).toBeNull()
-    })
-
-    it('equals net when the contract has already ended', () => {
-      expect(cs({ contract_end_date: '2026-09-20' }).projectedUsd).toBe(2400)
-    })
-
-    it('does not change earnedUsd (gross income since start)', () => {
-      expect(cs({ contract_end_date: '2026-12-30' }).earnedUsd).toBe(3000)
-    })
   })
 })
 
@@ -589,18 +499,5 @@ describe('soft-deleted rows are ignored by every calculation', () => {
     expect(r.top).toHaveLength(2)
     const limit = { id: 'l1', deleted: false, category_id: 'c1', monthly_usd: 100 } as unknown as Limit
     expect(limitStatus(limit, txs, '2026-10').spentUsd).toBe(30)
-  })
-
-  it('contractStats', () => {
-    const txs = [
-      tx({ kind: 'income', amount: 1000, amount_usd: 1000, date: '2026-10-02' }),
-      tx({ kind: 'income', amount: 500, amount_usd: 500, date: '2026-10-03', ...gone }),
-      tx({ kind: 'expense', amount: 100, amount_usd: 100, date: '2026-10-04' }),
-      tx({ kind: 'expense', amount: 400, amount_usd: 400, date: '2026-10-05', ...gone }),
-    ]
-    const s = settings({ contract_start_date: '2026-10-01', contract_end_date: '2026-10-31' })
-    const r = contractStats(txs, s, '2026-10-10')
-    expect(r.earnedUsd).toBe(1000)
-    expect(r.savedThisMonthUsd).toBe(900)
   })
 })

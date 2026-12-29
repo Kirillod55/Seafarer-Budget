@@ -16,13 +16,12 @@ import { useRoute } from '../nav/Navigator.tsx'
 import { CategoryIcon } from '../ui/CategoryIcon.tsx'
 import { dayMonth, plural } from '../ui/dates.ts'
 import { CreditCard, Target } from '../ui/icons.ts'
-import { useToast } from '../ui/Toast.tsx'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import { useFlip } from '../ui/useFlip.ts'
 import { useDayTick } from '../ui/useDayTick.ts'
 import './record.css'
 import './archive.css'
 
-const FAILED = 'Не получилось — попробуй ещё раз'
 const OTHER: Record<Category['kind'], string> = { expense: 'Прочее', income: 'Прочий доход' }
 
 /** The archive key of a row: its kind and id («t:…», «g:…», «c:…», «a:…»), as in the prototype. */

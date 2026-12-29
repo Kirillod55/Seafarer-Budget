@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
-import { activeBalances, balanceUsd, balances, reservingGoalMoves, reservedUsd } from '@shared/calc.ts'
+import { activeBalances, balanceUsd, balances, freeUsd, reservingGoalMoves, reservedUsd } from '@shared/calc.ts'
 import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
@@ -18,7 +18,7 @@ import { prefersReducedMotion } from '../ui/motion.ts'
 import { Picker } from '../ui/Picker.tsx'
 import { Segmented } from '../ui/Segmented.tsx'
 import { Sheet, type SheetHandle } from '../ui/Sheet.tsx'
-import { useToast } from '../ui/Toast.tsx'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import { useFlip } from '../ui/useFlip.ts'
 import { useDayTick } from '../ui/useDayTick.ts'
 import { useRecordSheet } from './RecordSheet.tsx'
@@ -26,7 +26,6 @@ import './record.css'
 import './goals.css'
 import './accounts.css'
 
-const FAILED = 'Не получилось — попробуй ещё раз'
 const RECONCILE_NOTE = 'Сверка'
 /** card colours in turn (tokens --acc-0…5) */
 const ACC_COLORS = 6
@@ -844,7 +843,7 @@ export function Accounts() {
   const all = activeBalances(txs, accounts)
   const total = balanceUsd(all, rates, today)
   const inGoals = reservedUsd(reservingGoalMoves(moves, goals))
-  const free = Math.max(0, round2(total - inGoals - (settings.reserve_usd ?? 0)))
+  const free = freeUsd(total, inGoals, settings)
   const canArchive = active.length > 1
 
   return (

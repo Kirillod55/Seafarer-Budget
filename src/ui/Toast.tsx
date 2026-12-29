@@ -40,7 +40,7 @@ export function useToast(): Show {
 
 const SHOW_MS = 6000
 const AFTER_TOUCH_MS = 2500
-const FAILED = 'Не получилось — попробуй ещё раз'
+export const FAILED = 'Не получилось — попробуй ещё раз'
 
 export function ToastHost() {
   const [toast, setToast] = useState<{ id: number; msg: string; action?: ToastAction } | null>(null)

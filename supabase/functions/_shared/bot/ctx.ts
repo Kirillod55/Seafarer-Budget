@@ -3,7 +3,6 @@ import { alive, liveRows } from '../alive.ts'
 import { dailyBudget, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { addDays } from '../dates.ts'
 import { money, plural } from '../format.ts'
-import { round2, usdRate } from '../fx.ts'
 import type { Account, Author, Category, FxRate, Goal, GoalMove, Limit, Settings, Transaction } from '../types.ts'
 import type { BotReply, BotStore } from './types.ts'
 import type { GroqPort } from '../groq.ts'
@@ -136,13 +135,6 @@ export function describeTx(t: Transaction, snap: Pick<Snapshot, 'categories' | '
   const d = dateWord(t.date, ctx.today)
   if (d) line += ` · ${d}`
   return line
-}
-
-/** USD rate for a currency on a date; pending when only an earlier rate is known. */
-export function rateFor(rates: FxRate[], currency: string, date: string) {
-  const r = usdRate(rates, currency, date)
-  if (!r) return { rate_usd: 0, rate_pending: true, toUsd: (_: number) => 0 }
-  return { rate_usd: r.rate, rate_pending: !r.exact, toUsd: (a: number) => round2(a * r.rate) }
 }
 
 export function budgetOf(ctx: Ctx, snap: Snapshot) {

@@ -7,7 +7,7 @@ import { Morph } from '../../ui/Morph.tsx'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { useToast } from '../../ui/Toast.tsx'
 import { dayMonth, plural } from '../../ui/dates.ts'
-import { FAILED } from './common.tsx'
+import { FAILED } from '../../ui/Toast.tsx'
 
 /** how many rows of the file the preview shows */
 const PREVIEW_ROWS = 5

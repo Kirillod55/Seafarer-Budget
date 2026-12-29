@@ -9,9 +9,7 @@ import { CategoryIcon } from '../ui/CategoryIcon.tsx'
 import { Copy } from '../ui/icons.ts'
 import { PartnerBadge } from '../ui/PartnerBadge.tsx'
 import { SwipeRow, type SwipeAction } from '../ui/SwipeRow.tsx'
-import { useToast } from '../ui/Toast.tsx'
-
-const FAILED = 'Не получилось — попробуй ещё раз'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 
 /** A note starts with a capital letter, old records too (spec §6 «Заметка траты с большой буквы»). */
 export const capitalize = (s: string): string => (s ? s.charAt(0).toLocaleUpperCase('ru') + s.slice(1) : s)

@@ -2,9 +2,7 @@ import { useId, type CSSProperties, type ReactNode } from 'react'
 import type { Settings } from '@shared/types.ts'
 import { useApp } from '../../context.tsx'
 import type { LucideIcon } from '../../ui/icons.ts'
-import { useToast } from '../../ui/Toast.tsx'
-
-export const FAILED = 'Не получилось — попробуй ещё раз'
+import { FAILED, useToast } from '../../ui/Toast.tsx'
 
 /** A card of «Ещё» (prototype more(): .card.stack with an h3): a region named by its title. */
 export function MoreCard({ title, className, children }: { title: string; className?: string; children: ReactNode }) {

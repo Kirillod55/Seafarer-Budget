@@ -1,7 +1,7 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
-import { activeBalances, balanceUsd, goalProgress, reservedUsd, reservingGoalMoves } from '@shared/calc.ts'
+import { activeBalances, balanceUsd, freeUsd, goalProgress, reservedUsd, reservingGoalMoves } from '@shared/calc.ts'
 import { addDays, localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
@@ -16,13 +16,12 @@ import { MONTHS_DAT } from '../ui/dates.ts'
 import { Plus, Target } from '../ui/icons.ts'
 import { Picker } from '../ui/Picker.tsx'
 import { ProgressBar } from '../ui/ProgressBar.tsx'
-import { useToast } from '../ui/Toast.tsx'
+import { onEnter as enterRuns } from '../ui/keys.ts'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import { useFlip } from '../ui/useFlip.ts'
 import { useDayTick } from '../ui/useDayTick.ts'
 import './record.css'
 import './goals.css'
-
-const FAILED = 'Не получилось — попробуй ещё раз'
 
 /** Goal sums are whole dollars, as in the prototype («$300 из $15,000», «Нужно откладывать $76 в месяц»). */
 const usd = (n: number) => money(n, 'USD', { whole: true })
@@ -34,13 +33,6 @@ export function untilMonth(date: string): string {
 
 /** Which goal has its «Отложить / Забрать» form open, or the «Новая цель» card; one at a time. */
 type Panel = { kind: 'new' } | { kind: 'move'; goalId: string } | null
-
-const enterSubmits = (run: () => void) => (e: KeyboardEvent) => {
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    run()
-  }
-}
 
 /**
  * «Новая цель» (prototype goals(), S.goalNew): name, target in $, an optional deadline (tomorrow at the earliest — a
@@ -82,7 +74,7 @@ function NewGoalCard({ today, onClose }: { today: string; onClose(): void }) {
     }
   }
 
-  const submit = enterSubmits(() => void save())
+  const submit = enterRuns(() => void save())
 
   return (
     <section className="card gcard rec reveal" data-flip-key="new-goal" aria-labelledby="g-new-title">
@@ -153,7 +145,7 @@ function NewGoalCard({ today, onClose }: { today: string; onClose(): void }) {
 function MoveForm({
   goal,
   savedUsd,
-  freeUsd,
+  free,
   rates,
   settings,
   today,
@@ -163,7 +155,7 @@ function MoveForm({
   /** what the goal holds now: «Забрать» stops at 0 (prototype: saved = max(0, saved − amount)) */
   savedUsd: number
   /** «Свободно»: putting aside more than this gets a warning, not a refusal */
-  freeUsd: number
+  free: number
   rates: FxRate[]
   settings: Settings
   today: string
@@ -176,7 +168,7 @@ function MoveForm({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const currencies = settings.currencies.includes(currency) ? settings.currencies : [...settings.currencies, currency]
-  const over = parseAmount(amount) * (usdRate(rates, currency, today)?.rate ?? 0) > freeUsd + 0.005
+  const over = parseAmount(amount) * (usdRate(rates, currency, today)?.rate ?? 0) > free + 0.005
 
   async function save(take: boolean) {
     if (busy) return
@@ -221,7 +213,7 @@ function MoveForm({
             aria-invalid={!!error}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            onKeyDown={enterSubmits(() => void save(false))}
+            onKeyDown={enterRuns(() => void save(false))}
           />
         </div>
         <div className="fld">
@@ -241,7 +233,7 @@ function MoveForm({
           {error}
         </p>
       ) : (
-        over && <p className="gerr" role="status">{`Чтобы отложить, свободно только ${usd(freeUsd)}`}</p>
+        over && <p className="gerr" role="status">{`Чтобы отложить, свободно только ${usd(free)}`}</p>
       )}
       <div className="gacts">
         <button type="button" className="btn-acc" disabled={busy} onClick={() => void save(false)}>
@@ -261,7 +253,7 @@ function MoveForm({
 function GoalCard({
   goal,
   moves,
-  freeUsd,
+  free,
   rates,
   settings,
   today,
@@ -271,7 +263,7 @@ function GoalCard({
 }: {
   goal: Goal
   moves: GoalMove[]
-  freeUsd: number
+  free: number
   rates: FxRate[]
   settings: Settings
   today: string
@@ -308,7 +300,7 @@ function GoalCard({
         <p className="need">{`Нужно откладывать ${usd(p.perMonthNeeded)} в месяц`}</p>
       )}
       {open ? (
-        <MoveForm goal={goal} savedUsd={p.savedUsd} freeUsd={freeUsd} rates={rates} settings={settings} today={today} onClose={() => onPanel(null)} />
+        <MoveForm goal={goal} savedUsd={p.savedUsd} free={free} rates={rates} settings={settings} today={today} onClose={() => onPanel(null)} />
       ) : (
         <div className="goalacts">
           <button type="button" className="btn-gray" onClick={() => onPanel({ kind: 'move', goalId: goal.id })}>
@@ -367,10 +359,9 @@ export function Goals() {
 
   const settings = data?.settings
   const today = localDate(now(), settings?.timezone ?? 'UTC')
-  // the same «Свободно» as on the home screen
-  const freeUsd =
+  const free =
     data && settings
-      ? Math.max(0, balanceUsd(activeBalances(data.txs, data.accounts), data.rates, today) - reservedUsd(reservingGoalMoves(data.moves, data.goals)) - (settings.reserve_usd ?? 0))
+      ? freeUsd(balanceUsd(activeBalances(data.txs, data.accounts), data.rates, today), reservedUsd(reservingGoalMoves(data.moves, data.goals)), settings)
       : 0
 
   return (
@@ -396,7 +387,7 @@ export function Goals() {
               key={g.id}
               goal={g}
               moves={data.moves}
-              freeUsd={freeUsd}
+              free={free}
               rates={data.rates}
               settings={settings}
               today={today}

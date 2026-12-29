@@ -15,11 +15,9 @@ import { Picker } from '../ui/Picker.tsx'
 import { Segmented } from '../ui/Segmented.tsx'
 import { Sheet, type SheetHandle } from '../ui/Sheet.tsx'
 import { currentLayout } from '../desk/layout.ts'
-import { useToast } from '../ui/Toast.tsx'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import { useFlip } from '../ui/useFlip.ts'
 import './record.css'
-
-const FAILED = 'Не получилось — попробуй ещё раз'
 
 type Kind = 'expense' | 'income'
 

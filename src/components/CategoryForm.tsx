@@ -5,12 +5,11 @@ import { useApp } from '../context.tsx'
 import { isLightColor } from '../ui/CategoryIcon.tsx'
 import { CATEGORY_GLYPHS, Tag } from '../ui/icons.ts'
 import { Segmented } from '../ui/Segmented.tsx'
-import { useToast } from '../ui/Toast.tsx'
+import { FAILED, useToast } from '../ui/Toast.tsx'
 import '../screens/record.css'
 import '../screens/goals.css'
 import '../screens/categories.css'
 
-const FAILED = 'Не получилось — попробуй ещё раз'
 export const NAME_MAX = 30
 
 /** The 10 system colours (spec §4: a 5×2 grid; prototype CAT_COLORS) with their names for screen readers. */
