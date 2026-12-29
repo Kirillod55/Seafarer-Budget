@@ -149,6 +149,7 @@ const WEEKDAYS: Record<string, number> = {
 }
 const RELATIVE: Record<string, number> = {
   'сегодня': 0, 'сьогодні': 0, 'вчера': -1, 'вчора': -1, 'учора': -1, 'позавчера': -2, 'позавчора': -2,
+  'завтра': 1, 'послезавтра': 2, // never written: they only make the «future date» refusal work
 }
 const DMY_RE = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{2}|\d{4}))?$/
 

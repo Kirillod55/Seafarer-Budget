@@ -1,18 +1,17 @@
 // Read-only commands and /undo: /today /week /month /left /balance /goals /limits /export, days to landing.
-import { activeBalances, balances, balanceUsd, freeUsd, goalProgress, limitStatus, monthReport, reservedUsd, reservingGoalMoves } from '../calc.ts'
+import { activeBalances, balanceUsd, freeUsd, goalProgress, limitStatus, monthReport, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { toCsv } from '../csv.ts'
 import { addDays, daysBetween, monthOf, prevMonth } from '../dates.ts'
-import { money } from '../format.ts'
 import { round2 } from '../fx.ts'
 import { ratesText } from '../ratesText.ts'
 import { RESTORE_MS } from '../wipe.ts'
 import { restoreBatch } from './clear.ts'
-import type { Transaction } from '../types.ts'
+import type { Goal, Transaction } from '../types.ts'
 import {
-  activeAccounts, budgetOf, cap, dayMonth, describeTx, isMulti, load, monthName, partnerName, records, send,
-  toOwner, usd, usdWhole,
+  accountLine, activeAccounts, balanceText, binPatch, budgetOf, cap, dayMonth, daysText, describeTx, isMulti, load, monthName, partnerName,
+  records, restoreButton, send, toMonth, toOwner, usd, usdWhole,
 } from './ctx.ts'
-import type { Ctx, Snapshot } from './ctx.ts'
+import type { Ctx, Keyboard, Snapshot } from './ctx.ts'
 import type { BotReply } from './types.ts'
 
 const sumUsd = (txs: Transaction[]) => round2(txs.reduce((s, t) => s + t.amount_usd, 0))
@@ -70,6 +69,8 @@ export async function month(ctx: Ctx, m = monthOf(ctx.today)): Promise<BotReply[
   return [send(ctx, monthText(ctx, await load(ctx), m))]
 }
 
+const MORE: Keyboard = [[{ text: 'Как посчитано', callback_data: 'cmd:why' }, { text: 'Траты за сегодня', callback_data: 'cmd:today' }]]
+
 /** /left by spec §5 and the states of §2. */
 export async function left(ctx: Ctx): Promise<BotReply[]> {
   const snap = await load(ctx)
@@ -82,14 +83,38 @@ export async function left(ctx: Ctx): Promise<BotReply[]> {
   if (b.state === 'sea') {
     return [send(ctx, `Баланс ${usdWhole(balance)} · потрачено сегодня ${usd(b.spentToday)}\nВернулся? Укажи новую дату посадки: «посадка 20 декабря».`)]
   }
-  const landing = `посадка ${dayMonth(s.next_contract_date!)} (${b.days} дн)`
-  const reserve = s.reserve_usd > 0 ? ` · запас ${usdWhole(s.reserve_usd)}` : ''
+  const days = b.days - 1 // b.days counts today too
   const head = b.leftToday < 0
     ? `Сегодня перерасход ${usd(-b.leftToday)} (бюджет ${usd(b.perDay)})`
-    : `Сегодня можно ещё ${usd(b.leftToday)} из ${usd(b.perDay)}`
-  const lines = [`${head} · баланс ${usdWhole(balance)} · ${landing}${reserve}`]
+    : `Сегодня можно ещё ${usd(b.leftToday)}${b.spentToday ? ` из ${usd(b.perDay)}` : ''}`
+  const lines = [head, `Баланс: ${usdWhole(balance)}`, `Посадка: ${dayMonth(s.next_contract_date!)}, ${days ? `через ${daysText(days)}` : 'сегодня'}`]
+  if (s.reserve_usd > 0) lines.push(`Запас: ${usdWhole(s.reserve_usd)}`)
   if (b.state === 'reserve') lines.push('⚠️ Ты тратишь запас к посадке')
+  return [send(ctx, lines.join('\n'), MORE)]
+}
+
+/** «почему столько»: the daily sum step by step. */
+export async function why(ctx: Ctx): Promise<BotReply[]> {
+  const snap = await load(ctx)
+  const b = budgetOf(ctx, snap)
+  if (b.state === 'no_date' || b.state === 'sea') return left(ctx)
+  const reserved = reservedUsd(reservingGoalMoves(snap.moves, snap.goals))
+  const lines = ['Как посчитано:', `Баланс на утро: ${usd(b.balanceMorningUsd)}`]
+  if (reserved) lines.push(`− цели: ${usd(reserved)}`)
+  if (ctx.settings.reserve_usd > 0) lines.push(`− запас: ${usd(ctx.settings.reserve_usd)}`)
+  lines.push(`= свободно: ${usd(b.freeMorningUsd)}`, `÷ ${daysText(b.days)} до посадки, считая сегодня`, `= ${usd(b.perDay)} в день`,
+    `Потрачено сегодня: ${usd(b.spentToday)}`, b.leftToday < 0 ? `Перерасход: ${usd(-b.leftToday)}` : `Осталось на сегодня: ${usd(b.leftToday)}`)
+  if (snap.txs.some((t) => t.kind === 'income' && t.date === ctx.today)) lines.push('Сегодняшний доход войдёт в расчёт завтра')
   return [send(ctx, lines.join('\n'))]
+}
+
+/** «самая большая трата»: the top of this month. */
+export async function top(ctx: Ctx): Promise<BotReply[]> {
+  const snap = await load(ctx)
+  const m = monthOf(ctx.today)
+  const rows = monthReport(snap.txs, m).top
+  if (rows.length === 0) return [send(ctx, `За ${monthName(m)} трат нет`)]
+  return [send(ctx, `Самые большие траты за ${monthName(m)}:\n${rows.map((t, i) => `${i + 1}) ${describeTx(t, snap, ctx)}${t.note ? ` · ${t.note}` : ''}`).join('\n')}`)]
 }
 
 /** Days until the landing date (nothing changes). */
@@ -98,7 +123,7 @@ export function daysToLanding(ctx: Ctx): BotReply[] {
   if (!d) return [send(ctx, 'Дата посадки не задана. Напиши: «посадка 20 декабря»')]
   const n = daysBetween(ctx.today, d)
   if (n < 0) return [send(ctx, `Посадка была ${dayMonth(d)}. Укажи новую: «посадка 20 декабря»`)]
-  return [send(ctx, n === 0 ? `Посадка сегодня, ${dayMonth(d)}` : `До посадки ${n} дн — ${dayMonth(d)}`)]
+  return [send(ctx, n === 0 ? `Посадка сегодня, ${dayMonth(d)}` : `До посадки ${daysText(n)} — ${dayMonth(d)}`)]
 }
 
 /** /currency: the dollar and the euro in hryvnias and lei, buy and sell. */
@@ -111,37 +136,38 @@ export async function currency(ctx: Ctx): Promise<BotReply[]> {
 export async function balance(ctx: Ctx): Promise<BotReply[]> {
   const snap = await load(ctx)
   const lines: string[] = []
-  const curLine = (bal: Record<string, number>) =>
-    Object.entries(bal).filter(([, v]) => Math.abs(v) >= 0.005).map(([c, v]) => money(v, c)).join(' + ') || '0'
-  if (isMulti(ctx.settings)) {
-    for (const a of activeAccounts(snap.accounts)) {
-      const bal = balances(snap.txs, a.id)
-      lines.push(`${a.name}: ${curLine(bal)} ≈ ${usdWhole(balanceUsd(bal, snap.rates, ctx.today))}`)
-    }
-  } else {
-    lines.push(curLine(activeBalances(snap.txs, snap.accounts)))
-  }
-  const total = balanceUsd(activeBalances(snap.txs, snap.accounts), snap.rates, ctx.today)
+  const all = activeBalances(snap.txs, snap.accounts)
+  const inUsd = Object.entries(all).every(([c, v]) => c === 'USD' || Math.abs(v) < 0.005)
+  if (isMulti(ctx.settings)) for (const a of activeAccounts(snap.accounts)) lines.push(accountLine(ctx, snap, a))
+  else if (!inUsd) lines.push(balanceText(ctx, snap, all))
+  const total = balanceUsd(all, snap.rates, ctx.today)
   const reserved = reservedUsd(reservingGoalMoves(snap.moves, snap.goals))
-  lines.push(`Всего ≈ ${usdWhole(total)}`)
+  lines.push(`Всего ${inUsd ? '' : '≈ '}${usdWhole(total)}`)
   if (reserved) lines.push(`Отложено в цели: ${usdWhole(reserved)}`)
   if (ctx.settings.reserve_usd > 0) lines.push(`Запас к посадке: ${usdWhole(ctx.settings.reserve_usd)}`)
   lines.push(`Свободно: ${usdWhole(freeUsd(total, reserved, ctx.settings))}`)
   return [send(ctx, `💰 Сколько денег\n${lines.join('\n')}`)]
 }
 
+/** One goal: how much is there, then the deadline and whether the pace of the last 90 days is enough. */
+export function goalText(ctx: Ctx, snap: Snapshot, g: Goal): string {
+  const p = goalProgress(g, snap.moves, ctx.today)
+  const lines = [`🎯 ${g.name}: ${usdWhole(p.savedUsd)} из ${usdWhole(g.target_usd)} (${Math.round(p.share * 100)}%)`]
+  if (p.savedUsd >= g.target_usd) return [...lines, '✅ Собрано'].join('\n')
+  if (g.deadline && g.deadline < ctx.today) lines.push(`Срок вышел ${dayMonth(g.deadline)}`)
+  else if (g.deadline) lines.push(`Срок ${dayMonth(g.deadline)} ${g.deadline.slice(0, 4)}${p.perMonthNeeded ? `: нужно ${usdWhole(p.perMonthNeeded)} в месяц` : ''}`)
+  if (p.etaDate) {
+    lines.push(!g.deadline || g.deadline < ctx.today ? `Наберётся к ${toMonth(p.etaDate)}`
+      : p.etaDate <= g.deadline ? `✅ Успеваешь: наберётся к ${toMonth(p.etaDate)}` : `⚠️ Как сейчас — успеешь только к ${toMonth(p.etaDate)}`)
+  }
+  return lines.join('\n')
+}
+
 export async function goals(ctx: Ctx): Promise<BotReply[]> {
   const snap = await load(ctx)
   const list = snap.goals.filter((g) => !g.archived)
   if (list.length === 0) return [send(ctx, 'Целей пока нет. Напиши: «новая цель отпуск 2000$ к июню»')]
-  const lines = list.map((g) => {
-    const p = goalProgress(g, snap.moves, ctx.today)
-    const parts = [`🎯 ${g.name}: ${usdWhole(p.savedUsd)} из ${usdWhole(g.target_usd)} (${Math.round(p.share * 100)}%)`]
-    if (p.etaDate) parts.push(`наберётся к ${dayMonth(p.etaDate)}${p.etaDate.slice(0, 4) !== ctx.today.slice(0, 4) ? ` ${p.etaDate.slice(0, 4)}` : ''}`)
-    if (p.perMonthNeeded) parts.push(`откладывать ${usdWhole(p.perMonthNeeded)} в месяц`)
-    return parts.join(' · ')
-  })
-  return [send(ctx, lines.join('\n'))]
+  return [send(ctx, list.map((g) => goalText(ctx, snap, g)).join('\n\n'))]
 }
 
 export async function limits(ctx: Ctx): Promise<BotReply[]> {
@@ -176,7 +202,7 @@ export async function undo(ctx: Ctx): Promise<BotReply[]> {
   const move = snap.moves.filter(mine).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   const nowMs = ctx.now.getTime()
   const fresh = bin.filter((t) => t.deleted_at && nowMs - Date.parse(t.deleted_at) <= RESTORE_MS &&
-    (ctx.author === 'owner' || t.author === 'partner'))
+    (ctx.author === 'owner' || t.author === 'partner') && t.deleted_batch !== t.id)
   const batchAt = fresh.reduce((m, t) => (t.deleted_at! > m ? t.deleted_at! : m), '')
   const candidates = [
     tx && { at: tx.created_at, kind: 'tx' as const },
@@ -187,9 +213,10 @@ export async function undo(ctx: Ctx): Promise<BotReply[]> {
   if (!pick) return [send(ctx, 'Нечего отменять')]
   const name = partnerName(ctx.settings)
   if (pick.kind === 'tx') {
-    await ctx.store.updateTx(tx.id, { deleted: true })
+    // batch = the record's own id marks what /undo itself removed: the next /undo goes further back, not here again
+    await ctx.store.updateTx(tx.id, binPatch(ctx, tx.id))
     const line = describeTx(tx, snap, ctx)
-    return [send(ctx, `Удалено: ${line}`), ...toOwner(ctx, `${name} отменила: ${line}`)]
+    return [send(ctx, `Удалено: ${line}`, restoreButton(tx.id)), ...toOwner(ctx, `${name} отменила: ${line}`)]
   }
   if (pick.kind === 'move') {
     await ctx.store.update('goal_moves', move.id, { deleted: true })

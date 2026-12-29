@@ -2,6 +2,7 @@
 import { addDays, monthOf, prevMonth } from '../dates.ts'
 import { matchCategory, matchDictionary, normalize, stripPunct, takeDate } from '../parser.ts'
 import { round2 } from '../fx.ts'
+import { reservedUsd, reservingGoalMoves } from '../calc.ts'
 import type { Transaction } from '../types.ts'
 import { byPerson, daysReport, monthText } from './commands.ts'
 import { cap, dayMonth, describeTx, load, monthName, partnerName, records, send, usd } from './ctx.ts'
@@ -9,6 +10,7 @@ import type { Ctx, Keyboard, Snapshot } from './ctx.ts'
 import type { BotReply } from './types.ts'
 
 const MONTH_NOM: Record<string, number> = {
+  'январе': 1, 'феврале': 2, 'марте': 3, 'апреле': 4, 'мае': 5, 'июне': 6, 'июле': 7, 'августе': 8, 'сентябре': 9, 'октябре': 10, 'ноябре': 11, 'декабре': 12,
   'январь': 1, 'января': 1, 'февраль': 2, 'февраля': 2, 'март': 3, 'марта': 3, 'апрель': 4, 'апреля': 4, 'май': 5, 'мая': 5,
   'июнь': 6, 'июня': 6, 'июль': 7, 'июля': 7, 'август': 8, 'августа': 8, 'сентябрь': 9, 'сентября': 9, 'октябрь': 10,
   'октября': 10, 'ноябрь': 11, 'ноября': 11, 'декабрь': 12, 'декабря': 12,
@@ -29,7 +31,7 @@ function namedMonth(words: string[], today: string): string | null {
 const sumUsd = (txs: Transaction[]) => round2(txs.reduce((s, t) => s + t.amount_usd, 0))
 const exp = (txs: Transaction[]) => txs.filter((t) => t.kind === 'expense')
 
-export const REPORT_RE = /^(сколько|траты|итог|сравни|мои траты|кто сколько|отч[её]т за|расходы)(?![\p{L}\d])/u
+export const REPORT_RE = /^(сколько|траты|итог|сравни|мои траты|кто сколько|отч[её]т за|расходы|доходы(?= за | в |$))(?![\p{L}\d])/u
 
 /** A report phrase, or null when the text is not one. */
 export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null> {
@@ -42,14 +44,29 @@ export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null>
   if (/^сравни/.test(t)) return [send(ctx, compare(ctx, snap, monthOf(ctx.today)))]
 
   // the period: a named month, «за неделю», a day (вчера / 21 октября / 21.10), else this month
-  const month = namedMonth(words, ctx.today)
+  const month = namedMonth(words, ctx.today) ?? (/прошл\S* месяц/.test(t) ? prevMonth(monthOf(ctx.today)) : null)
   const week = /недел/.test(t)
+  const lastWeek = /прошл\S* недел/.test(t)
+  const from = addDays(ctx.today, lastWeek ? -13 : -6)
+  const to = lastWeek ? addDays(ctx.today, -7) : ctx.today
   const d = takeDate(words.filter((w) => w !== 'сколько'), ctx.today)
   const day = !month && !week ? d.date : null
   const rest = (day ? d.tokens : words).filter((w) => !['сколько', 'траты', 'итог', 'за', 'в', 'этом', 'месяце', 'месяц', 'на', 'ушло',
-    'потратил', 'потратила', 'потратили', 'отчёт', 'отчет', 'расходы', 'неделю', 'неделя', 'всего', 'по', 'было', 'я', 'мы', 'с', 'прошлым', 'месяцем'].includes(stripPunct(w)) && !MONTH_NOM[stripPunct(w)])
-  const inPeriod = (tx: Transaction) => day ? tx.date === day : week ? tx.date >= addDays(ctx.today, -6) && tx.date <= ctx.today : monthOf(tx.date) === (month ?? monthOf(ctx.today))
-  const periodName = day ? dayMonth(day) : week ? 'неделю' : monthName(month ?? monthOf(ctx.today))
+    'потратил', 'потратила', 'потратили', 'отчёт', 'отчет', 'расходы', 'неделю', 'неделя', 'неделе', 'всего', 'по', 'было', 'я', 'мы', 'с', 'месяцем'].includes(stripPunct(w)) && !/^прошл/.test(w) && !MONTH_NOM[stripPunct(w)])
+  const inPeriod = (tx: Transaction) => day ? tx.date === day : week ? tx.date >= from && tx.date <= to : monthOf(tx.date) === (month ?? monthOf(ctx.today))
+  const periodName = day ? dayMonth(day) : week ? (lastWeek ? 'прошлую неделю' : 'неделю') : monthName(month ?? monthOf(ctx.today))
+
+  // income and money set aside are not expenses with such a word in the note
+  if (/заработа|доход|получил|зарплат/.test(t)) {
+    const rows = snap.txs.filter((x) => x.kind === 'income' && inPeriod(x))
+    return [send(ctx, `Доходы за ${periodName}: ${usd(sumUsd(rows))}${rows.length ? ` · ${records(rows.length)}` : ''}`)]
+  }
+  if (/отложил|отложено|накопил/.test(t)) {
+    const moves = reservingGoalMoves(snap.moves, snap.goals)
+    const lines = snap.goals.map((g) => ({ g, held: reservedUsd(moves, g.id) })).filter((x) => x.held > 0)
+    if (lines.length === 0) return [send(ctx, 'В цели пока ничего не отложено')]
+    return [send(ctx, [`Отложено в цели: ${usd(reservedUsd(moves))}`, ...lines.map((x) => `🎯 ${x.g.name}: ${usd(x.held)}`)].join('\n'))]
+  }
 
   // people
   if (/кто сколько/.test(t) || /^мои траты/.test(t) || rest.some((w) => stripPunct(w) === name)) {
@@ -66,6 +83,11 @@ export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null>
 
   // a category or a word
   const left = rest.map(stripPunct).filter((w) => w.length >= 3)
+  if (left.length === 1 && /^(ед[ауые]|питание)$/.test(left[0])) {
+    const food = new Set(snap.categories.filter((c) => /^(продукты|кафе)/i.test(c.name)).map((c) => c.id))
+    const rows = exp(snap.txs.filter(inPeriod)).filter((x) => x.category_id !== null && food.has(x.category_id))
+    return [send(ctx, `🍽 Еда за ${periodName}: ${usd(sumUsd(rows))} · ${records(rows.length)}${byPerson(ctx, rows)}`)]
+  }
   if (left.length) {
     const cat = matchCategory(left, snap.categories) ?? matchDictionary(left, snap.categories)
     const isName = cat && left.some((w) => cat.name.toLowerCase().startsWith(w.slice(0, 4)))
@@ -73,12 +95,13 @@ export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null>
     const rows = exp(snap.txs.filter(inPeriod)).filter((x) => isName
       ? x.category_id === cat!.id
       : left.some((w) => x.note.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))))
+    if (!isName && rows.length === 0) return [send(ctx, `Трат «${left.join(' ')}» за ${periodName} не нашёл`)]
     const label = isName ? `${cat!.icon} ${cat!.name}` : `«${left.join(' ')}»`
     return [send(ctx, `${label} за ${periodName}: ${usd(sumUsd(rows))} · ${records(rows.length)}${byPerson(ctx, rows)}`)]
   }
 
   if (day) return [send(ctx, daysReport(ctx, snap, day, day, cap(dayMonth(day))))]
-  if (week) return [send(ctx, daysReport(ctx, snap, addDays(ctx.today, -6), ctx.today, 'За неделю'))]
+  if (week) return [send(ctx, daysReport(ctx, snap, from, to, `За ${periodName}`))]
   return [send(ctx, monthText(ctx, snap, month ?? monthOf(ctx.today)))]
 }
 

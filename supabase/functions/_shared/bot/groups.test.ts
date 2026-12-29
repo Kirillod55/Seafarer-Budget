@@ -82,7 +82,7 @@ describe('money between accounts (group 1–2)', () => {
     multi(s)
     const r = await run(s, msg('перевёл 200$ с основного на наличные'))
     expect(s.txRows[0]).toMatchObject({ kind: 'transfer', amount: 200, currency: 'USD', account_id: 'acc1', to_account_id: 'acc2-cash-0000' })
-    expect(textOf(r)).toBe('🔁 Основной → Наличные · $200')
+    expect(textOf(r)).toContain('🔁 Основной → Наличные · $200\n')
     expect(buttons(r)[0].callback_data).toBe(`u:${s.txRows[0].id}:${minuteOf(NOW)}`)
     await run(s, msg('снял в банкомате 1000 гривен'))
     expect(s.txRows[1]).toMatchObject({ amount: 1000, currency: 'UAH', account_id: 'acc1', to_account_id: 'acc2-cash-0000' })
@@ -94,7 +94,7 @@ describe('money between accounts (group 1–2)', () => {
     const s = new MemStore()
     const r = await run(s, msg('поменял 100$ на 4100 грн'))
     expect(s.txRows[0]).toMatchObject({ kind: 'exchange', amount: 100, currency: 'USD', to_amount: 4100, to_currency: 'UAH' })
-    expect(textOf(r)).toBe('💱 $100 → ₴4,100 · курс 41.00 (НБУ 41.20)')
+    expect(textOf(r)).toContain('💱 $100 → ₴4,100 · курс 41.00 (НБУ 41.20)\n')
     expect(textOf(await run(s, msg('обменял 4500 гривен на 100 долларов')))).toContain('курс 45.00')
   })
 

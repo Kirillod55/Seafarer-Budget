@@ -1,10 +1,10 @@
 // Groups 1–2 of spec §5: transfer, exchange, reconciliation (with «Сохранить»), NBU rate and conversion.
-import { activeBalances, balances } from '../calc.ts'
+import { activeBalances, balances, balanceUsd } from '../calc.ts'
 import { money } from '../format.ts'
 import { round2, usdRate } from '../fx.ts'
 import { aliasMap, amountAt, extractAccount, fuzzyAccount, fuzzyCurrency, normalize, stripPunct } from '../parser.ts'
 import type { Account, Transaction } from '../types.ts'
-import { activeAccounts, dayMonth, defaultAccount, isMulti, load, partnerName, send, toOwner, undoTxData } from './ctx.ts'
+import { accountLine, activeAccounts, dayMonth, defaultAccount, isMulti, load, partnerName, send, toOwner, undoTxData, usd } from './ctx.ts'
 import type { Ctx, Snapshot } from './ctx.ts'
 import { accountKey } from '../fuzzy.ts'
 import type { BotReply } from './types.ts'
@@ -100,8 +100,12 @@ export async function transfer(ctx: Ctx, text: string): Promise<BotReply[]> {
 export async function saveTransfer(ctx: Ctx, snap: Snapshot, from: Account, to: Account, amount: number, currency: string): Promise<BotReply[]> {
   const tx = baseTx(ctx, { kind: 'transfer', amount, currency, account_id: from.id, to_account_id: to.id, ...usdOf(snap, amount, currency, ctx.today) })
   await ctx.store.insertTx(tx)
+  snap.txs.push(tx)
   const line = `🔁 ${from.name} → ${to.name} · ${money(amount, currency)}`
-  return [send(ctx, line, undoKb(tx)), ...toOwner(ctx, `${partnerName(ctx.settings)}: ${line}`)]
+  const lines = [line, accountLine(ctx, snap, from), accountLine(ctx, snap, to)]
+  const left = balanceUsd(balances(snap.txs, from.id), snap.rates, ctx.today)
+  if (left < 0) lines.push(`⚠️ На счёте «${from.name}» не хватает ${usd(-left)}`)
+  return [send(ctx, lines.join('\n'), undoKb(tx)), ...toOwner(ctx, `${partnerName(ctx.settings)}: ${line}`)]
 }
 
 /** NBU: UAH per unit of `a` over UAH per unit of `b` (how many b for one a). */
@@ -127,13 +131,14 @@ export async function exchange(ctx: Ctx, text: string): Promise<BotReply[]> {
     to_currency: get.currency, ...usdOf(snap, give.value, give.currency, ctx.today),
   })
   await ctx.store.insertTx(tx)
+  snap.txs.push(tx)
   // the rate is shown as «local per foreign»: UAH per $; between two foreign currencies — get per give
   const [unit, local] = get.currency === 'UAH' || (give.currency !== 'UAH' && get.value >= give.value) ? [give, get] : [get, give]
   const rate = local.value / unit.value
   const nbu = nbuCross(snap, unit.currency, local.currency, ctx.today)
   const nbuText = nbu ? ` (НБУ ${nbu.toFixed(2)})` : ''
   const line = `💱 ${money(give.value, give.currency)} → ${money(get.value, get.currency)} · курс ${rate.toFixed(2)}${nbuText}`
-  return [send(ctx, line, undoKb(tx)), ...toOwner(ctx, `${partnerName(ctx.settings)}: ${line}`)]
+  return [send(ctx, `${line}\n${accountLine(ctx, snap, account)}`, undoKb(tx)), ...toOwner(ctx, `${partnerName(ctx.settings)}: ${line}`)]
 }
 
 export const RECONCILE_RE = /^(на руках|в наличных|наличными|на сч[её]те|на карте|на)\s/

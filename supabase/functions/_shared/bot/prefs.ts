@@ -12,7 +12,7 @@ import type { Account, Goal, Limit, Settings, Transaction } from '../types.ts'
 import { answer, edit } from './callbacks.ts'
 import type { Query } from './callbacks.ts'
 import {
-  activeAccounts, binPatch, byShort, dayMonth, defaultAccount, isMulti, load, minuteOf, partnerName, restoreButton, send, short, toOwner,
+  activeAccounts, binPatch, byShort, dayMonth, daysText, defaultAccount, isMulti, load, minuteOf, partnerName, restoreButton, send, short, toOwner,
   UNDO_TIMEOUT, undoExpired, usd, usdWhole,
 } from './ctx.ts'
 import type { Ctx, Keyboard, Snapshot } from './ctx.ts'
@@ -208,7 +208,7 @@ export async function prefPhrase(ctx: Ctx, text: string, confirmed: boolean): Pr
   if (/^(напоминай|выключи напоминания|не напоминай)/.test(t)) {
     const n = /^напоминай/.test(t) ? Number(words.find((w) => /^\d+$/.test(w)) ?? NaN) : 0
     if (![0, 2, 3, 5, 7].includes(n)) return [send(ctx, 'Можно через 2, 3, 5 или 7 дней, или «выключи напоминания»')]
-    const label = n ? `через ${n} дн без записей` : 'выключены'
+    const label = n ? `через ${daysText(n)} без записей` : 'выключены'
     if (!confirmed) return ask(ctx, `Напоминания: ${label}`)
     const old = s.remind_after_days
     await setSettings(ctx, { remind_after_days: n as Settings['remind_after_days'] })
@@ -305,7 +305,7 @@ export async function accountDelete(ctx: Ctx, text: string): Promise<BotReply[]>
 // ---------------------------------------------------------------------------
 // daily summary (per writer) and /settings
 // ---------------------------------------------------------------------------
-export const SUMMARY_RE = /^(присылай|включи|выключи|не присылай|отключи) итог дня/
+export const SUMMARY_RE = /^(присылай|включи|выключи|не присылай|отключи) (итог дня|вечернюю сводку|вечерний итог)/
 
 export async function summaryToggle(ctx: Ctx, text: string): Promise<BotReply[]> {
   const on = /^(присылай|включи)/.test(normalize(text))
@@ -314,7 +314,7 @@ export async function summaryToggle(ctx: Ctx, text: string): Promise<BotReply[]>
   return [send(ctx, on ? '🔔 Итог дня включён — пришлю вечером' : '🔕 Итог дня выключен')]
 }
 
-export const RATES_TOGGLE_RE = /^(присылай|включи|выключи|не присылай|отключи) (утренние |утром )?курсы/
+export const RATES_TOGGLE_RE = /^(присылай|включи|выключи|не присылай|отключи) ((утренний |утренние |утром )?курсы?(?!\p{L})|утреннюю сводку)/u
 const ratesField = (ctx: Ctx) => (ctx.author === 'owner' ? 'rates_daily_owner' : 'rates_daily_partner')
 
 /** «отключи курсы»: the 08:00 message for whoever writes; the other person keeps theirs. */

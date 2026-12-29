@@ -1,6 +1,6 @@
 // The bot's per-update context and small shared helpers (texts, buttons, record lines). No npm imports.
 import { alive, liveRows } from '../alive.ts'
-import { dailyBudget, reservedUsd, reservingGoalMoves } from '../calc.ts'
+import { activeBalances, balances, balanceUsd, dailyBudget, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { addDays } from '../dates.ts'
 import { money, plural } from '../format.ts'
 import type { Account, Author, Category, FxRate, Goal, GoalMove, Limit, Settings, Transaction } from '../types.ts'
@@ -106,10 +106,13 @@ export function amountText(t: Pick<Transaction, 'amount' | 'currency' | 'amount_
 }
 
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
+const MONTHS_DAT = ['январю', 'февралю', 'марту', 'апрелю', 'маю', 'июню', 'июлю', 'августу', 'сентябрю', 'октябрю', 'ноябрю', 'декабрю']
 const MONTHS_NOM = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь']
 
 /** «21 октября» */
 export const dayMonth = (date: string) => `${Number(date.slice(8, 10))} ${MONTHS_GEN[Number(date.slice(5, 7)) - 1]}`
+/** «сентябрю 2032», after «к» */
+export const toMonth = (date: string) => `${MONTHS_DAT[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`
 /** «октябрь» for 'YYYY-MM' */
 export const monthName = (month: string) => MONTHS_NOM[Number(month.slice(5, 7)) - 1]
 export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
@@ -123,6 +126,22 @@ export function dateWord(date: string, today: string): string {
 }
 
 export const records = (n: number) => `${n} ${plural(n, 'запись', 'записи', 'записей')}`
+export const daysText = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
+
+/** «$4,740 − ₴412 ≈ $4,730»; dollars alone need no «≈», nothing at all is «$0». */
+export function balanceText(ctx: Ctx, snap: Pick<Snapshot, 'rates'>, bal: Record<string, number>): string {
+  const rows = Object.entries(bal).filter(([, v]) => Math.abs(v) >= 0.005).sort(([, a], [, b]) => Number(b > 0) - Number(a > 0))
+  if (rows.length === 0) return '$0'
+  const sum = rows.map(([c, v], i) => (i === 0 ? money(v, c) : `${v < 0 ? '−' : '+'} ${money(Math.abs(v), c)}`)).join(' ')
+  return rows.every(([c]) => c === 'USD') ? sum : `${sum} ≈ ${usdWhole(balanceUsd(bal, snap.rates, ctx.today))}`
+}
+
+/** «Основной: $4,740» for a reply about that account; the only balance there is in single mode. */
+export function accountLine(ctx: Ctx, snap: Snapshot, account: Account): string {
+  return isMulti(ctx.settings)
+    ? `${account.name}: ${balanceText(ctx, snap, balances(snap.txs, account.id))}`
+    : `Баланс: ${balanceText(ctx, snap, activeBalances(snap.txs, snap.accounts))}`
+}
 
 /** `☕ Кафе и рестораны · ₴80 ($1.94) · Основной · вчера` (account only in «Несколько счетов»). */
 export function describeTx(t: Transaction, snap: Pick<Snapshot, 'categories' | 'accounts'>, ctx: Ctx): string {

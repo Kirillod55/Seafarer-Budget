@@ -125,7 +125,7 @@ describe('handleUpdate (1.0 behaviour kept)', () => {
     s.txRows = [seedTx({ id: 'appTx', source: 'app', created_at: '2026-10-21T09:59:00.000Z' })]
     await run(s, msg('кофе 80'))
     expect(textOf(await run(s, msg('отмена')))).toMatch(/^Удалено:/)
-    expect(s.txRows.find((t) => t.source === 'bot')!.deleted).toBe(true)
+    expect(s.txRows.find((t) => t.source === 'bot')).toMatchObject({ deleted: false, deleted_at: NOW.toISOString() }) // in the bin
     expect(s.txRows.find((t) => t.id === 'appTx')!.deleted).toBe(false)
     expect(textOf(await run(s, msg('отмена')))).toContain('Нечего отменять')
   })
@@ -145,7 +145,7 @@ describe('handleUpdate (1.0 behaviour kept)', () => {
 
   it('goals: unknown, none, no rate', async () => {
     const s = new MemStore()
-    expect(textOf(await run(s, msg('цель дом 100')))).toContain('Целей пока нет — создай в приложении')
+    expect(textOf(await run(s, msg('цель дом 100')))).toContain('Целей пока нет. Напиши: «новая цель')
     s.goalRows = [goal]
     expect(textOf(await run(s, msg('цель дом 100')))).toContain('Твои цели: Машина')
     s.rateRows = s.rateRows.filter((r) => r.currency !== 'MDL')
@@ -200,7 +200,7 @@ describe('alive filters', () => {
     ]
     await run(s, msg('/undo'))
     expect(s.txRows.find((t) => t.id === 'binned')!.deleted).toBe(false)
-    expect(s.txRows.find((t) => t.id === 'old')!.deleted).toBe(true)
+    expect(s.txRows.find((t) => t.id === 'old')!.deleted_at).toBe(NOW.toISOString())
   })
 
   it('restorePatch sends base_rev = rev so set_rev() lets the row out of the bin', () => {
@@ -224,7 +224,7 @@ describe('/left and «Сегодня осталось» (spec §2, §5)', () => 
     s.goalRows = [goal]
     s.moveRows = [{ id: 'm1', deleted: false, goal_id: 'g1', amount_usd: 1100, date: TODAY, note: '', author: 'owner', source: 'app', created_at: '2026-10-01T12:00:00.000Z' }]
     // free = 3200 - 1100 - 1000 = 1100 over 11 days = 100/day
-    expect(textOf(await run(s, msg('/left')))).toBe('Сегодня можно ещё $100 из $100 · баланс $3,200 · посадка 31 октября (11 дн) · запас $1,000')
+    expect(textOf(await run(s, msg('/left')))).toBe('Сегодня можно ещё $100\nБаланс: $3,200\nПосадка: 31 октября, через 10 дней\nЗапас: $1,000')
     const r = await run(s, msg('кофе 412'))
     expect(textOf(r)).toContain('Сегодня осталось $90 из $100')
   })
@@ -239,7 +239,7 @@ describe('/left and «Сегодня осталось» (spec §2, §5)', () => 
       { id: 'm1', deleted: false, goal_id: 'g1', amount_usd: 100, date: TODAY, note: '', author: 'owner', source: 'app', created_at: '2026-10-01T12:00:00.000Z' },
       { id: 'm2', deleted: false, goal_id: 'g2', amount_usd: 100, date: TODAY, note: '', author: 'owner', source: 'app', created_at: '2026-10-01T12:00:00.000Z' },
     ]
-    expect(textOf(await run(s, msg('остаток')))).toContain('из $100 · баланс $1,100')
+    expect(textOf(await run(s, msg('остаток')))).toContain('Сегодня можно ещё $100\nБаланс: $1,100')
   })
 
   it('overspent, reserve, no date, at sea', async () => {

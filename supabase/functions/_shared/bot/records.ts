@@ -1,12 +1,12 @@
 // Records written from text: one or several expenses/incomes, goal moves, their replies and buttons
 // (Категория · счёт · Отменить), the question about a word without an amount. No npm imports.
-import { limitCrossing, limitStatus, reservedUsd } from '../calc.ts'
+import { activeBalances, balanceUsd, freeUsd, limitCrossing, limitStatus, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { monthOf } from '../dates.ts'
 import { money } from '../format.ts'
 import { round2, usdRate } from '../fx.ts'
 import { parseRecords } from '../multi.ts'
 import type { ParseContext, TxParsed } from '../parser.ts'
-import type { Category, GoalMove, Transaction } from '../types.ts'
+import type { Category, Goal, GoalMove, Transaction } from '../types.ts'
 import {
   activeAccounts, activeCategories, budgetOf, categoryOf, defaultAccount, describeTx, isMulti, load, minuteOf,
   partnerName, send, short, toOwner, todayLine, undoTxData, usd,
@@ -105,6 +105,15 @@ function partnerNotice(ctx: Ctx, snap: Snapshot, txs: Transaction[]): BotReply[]
   return toOwner(ctx, `${name}: ${lines.join('; ')}${txs.some((t) => t.kind === 'expense') ? tail : ''}`)
 }
 
+// shortcut: only banks and cash by name, so «пицца с сыром» is no account; add a word when a new bank comes up
+const BANK_RE = /(?<!\p{L})(приват(?:а|у|ом|банк\p{L}*)?|моно(?:банк\p{L}*)?|ощад(?:а|у|банк\p{L}*)?|пумб\p{L}*|прокредит\p{L}*|револют\p{L}*|revolut|wise|маиб\p{L}*|maib|наличк\p{L}*|наличны\p{L}*)(?!\p{L})/iu
+
+/** «Не нашёл счёт «привата» — записал на Основной»: the text names an account there is not. */
+function noAccountLine(ctx: Ctx, snap: Snapshot, p: TxParsed): string {
+  const word = isMulti(ctx.settings) && !p.accountId && !p.accountAmbiguous ? BANK_RE.exec(p.note)?.[1] : undefined
+  return word ? `Не нашёл счёт «${word}» — записал на ${defaultAccount(snap.accounts)?.name}` : ''
+}
+
 /** Save one parsed record and answer with its line, buttons and «Сегодня осталось». */
 export async function saveOne(ctx: Ctx, p: TxParsed, prefix: string[] = []): Promise<BotReply[]> {
   const snap = await load(ctx)
@@ -116,6 +125,7 @@ export async function saveOne(ctx: Ctx, p: TxParsed, prefix: string[] = []): Pro
 
   const extra: string[] = []
   if (p.currencyGuess) extra.push(`«${p.currencyGuess.word}» понял как ${CURRENCY_NAME[p.currencyGuess.code] ?? p.currencyGuess.code}`)
+  extra.push(noAccountLine(ctx, snap, p))
   if (limit) extra.push(limit)
   let text = singleText(ctx, snap, tx, extra)
   let kb = recordKeyboard(ctx, snap, tx)
@@ -140,7 +150,8 @@ export async function saveMany(ctx: Ctx, items: TxParsed[], prefix: string[] = [
   }
   for (const tx of txs) await ctx.store.insertTx(tx)
   snap.txs.push(...txs)
-  return [send(ctx, manyText(ctx, snap, txs, prefix), manyKeyboard(snap, txs)), ...partnerNotice(ctx, snap, txs)]
+  const text = [manyText(ctx, snap, txs, prefix), ...new Set(items.map((p) => noAccountLine(ctx, snap, p)))].filter(Boolean).join('\n')
+  return [send(ctx, text, manyKeyboard(snap, txs)), ...partnerNotice(ctx, snap, txs)]
 }
 
 export function manyText(ctx: Ctx, snap: Snapshot, txs: Transaction[], prefix: string[] = []): string {
@@ -205,33 +216,42 @@ export async function writeRecords(ctx: Ctx, text: string, choices: number[] = [
 // ---------------------------------------------------------------------------
 // goals: «цель машина 500»
 // ---------------------------------------------------------------------------
+export function goalByName(snap: Snapshot, name: string): Goal | undefined {
+  const goals = snap.goals.filter((g) => !g.archived)
+  const needle = name.trim().toLowerCase()
+  if (!needle) return undefined
+  return goals.find((g) => g.name.toLowerCase() === needle) ?? goals.find((g) => g.name.toLowerCase().startsWith(needle))
+}
+
 export async function runGoal(ctx: Ctx, p: { goalName: string; amount: number; currency: string; date: string }): Promise<BotReply[]> {
   const snap = await load(ctx)
-  const goals = snap.goals.filter((g) => !g.archived)
-  const needle = p.goalName.trim().toLowerCase()
-  const goal = needle
-    ? (goals.find((g) => g.name.toLowerCase() === needle) ?? goals.find((g) => g.name.toLowerCase().startsWith(needle)))
-    : undefined
+  const goal = goalByName(snap, p.goalName)
   if (!goal) {
-    const list = goals.length ? `\nТвои цели: ${goals.map((g) => g.name).join(', ')}` : '\nЦелей пока нет — создай в приложении'
-    return [send(ctx, `Цель «${p.goalName}» не найдена${list}`)]
+    const names = snap.goals.filter((g) => !g.archived).map((g) => g.name)
+    const list = names.length ? `Твои цели: ${names.join(', ')}` : 'Целей пока нет. Напиши: «новая цель отпуск 2000$ к июню»'
+    return [send(ctx, `Цель «${p.goalName}» не найдена\n${list}`)]
   }
   const r = usdRate(snap.rates, p.currency, p.date)
   if (!r) return [send(ctx, 'Нет курса для этой валюты')]
   const held = reservedUsd(snap.moves, goal.id)
   if (p.amount < 0 && held <= 0) return [send(ctx, `На цели «${goal.name}» пока ничего нет`)]
-  const amountUsd = Math.max(round2(p.amount * r.rate), -Math.max(0, held)) // takes back no more than it holds, as in the app
+  const asked = round2(p.amount * r.rate)
+  const amountUsd = Math.max(asked, -Math.max(0, held)) // takes back no more than it holds, as in the app
   const move: GoalMove = {
     id: ctx.uuid(), deleted: false, goal_id: goal.id, amount_usd: amountUsd, date: p.date, note: '', author: ctx.author,
     source: 'bot', created_at: ctx.now.toISOString(),
   }
   await ctx.store.insertGoalMove(move)
+  const total = balanceUsd(activeBalances(snap.txs, snap.accounts), snap.rates, ctx.today)
+  const free = freeUsd(total, reservedUsd(reservingGoalMoves(snap.moves, snap.goals)), ctx.settings)
+  const note = amountUsd > asked ? `\nЗабрал ${usd(-amountUsd)} — больше на цели не было`
+    : amountUsd > free ? `\n⚠️ Свободных денег было только ${usd(free)}` : ''
   const saved = round2(reservedUsd([...snap.moves, move], goal.id))
   const sign = amountUsd >= 0 ? '+' : ''
   const name = partnerName(ctx.settings)
   const notice = amountUsd >= 0 ? `${name} отложила ${usd(amountUsd)} в «${goal.name}»` : `${name} забрала ${usd(-amountUsd)} из «${goal.name}»`
   return [
-    send(ctx, `🎯 ${goal.name}: ${sign}${usd(amountUsd)}\nНакоплено ${usd(saved)} из ${usd(goal.target_usd)}`, [
+    send(ctx, `🎯 ${goal.name}: ${sign}${usd(amountUsd)}\nНакоплено ${usd(saved)} из ${usd(goal.target_usd)}${note}`, [
       [{ text: 'Отменить', callback_data: `ug:${move.id}:${minuteOf(ctx.now)}` }],
     ]),
     ...toOwner(ctx, notice),
