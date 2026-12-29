@@ -323,11 +323,14 @@ export function parseMessage(text: string, ctx: ParseContext): Parsed {
   // category: learned keywords -> built-in dictionary
   const plus = amount.plus
   const incomeOnly = plus ? 'income' : undefined
-  let match = matchCategory(words, ctx.categories, incomeOnly) ?? matchDictionary(words, ctx.categories, incomeOnly)
+  const came = CAME_RE.test(words.join(' '))
+  let match = came
+    ? activeCategories(ctx.categories, 'income').find((c) => /^проч/i.test(c.name)) ?? firstActive(ctx.categories, 'income')
+    : matchCategory(words, ctx.categories, incomeOnly) ?? matchDictionary(words, ctx.categories, incomeOnly)
   let kind: 'expense' | 'income' = 'expense'
   if (match) {
     kind = match.kind
-  } else if (plus) {
+  } else if (plus || came) {
     kind = 'income'
     match = firstActive(ctx.categories, 'income')
   }
@@ -524,6 +527,9 @@ function activeCategories(categories: Category[], kind?: 'expense' | 'income'): 
     .filter((c) => !c.deleted && !c.deleted_at && !c.archived && (!kind || c.kind === kind))
     .sort((a, b) => a.sort - b.sort)
 }
+
+/** Borrowed or given back to him: money comes in without «+». «отдал долг», «дал в долг» stay expenses. */
+const CAME_RE = /(?<!\p{L})(взял[аи]? (.* )?в долг|занял[аи]? (.* )?у|одолжил[аи]? у|мне (.* )?вернул[аи]?|вернул[аи]? мне)(?!\p{L})/u
 
 function firstActive(categories: Category[], kind: 'expense' | 'income'): Category | null {
   return activeCategories(categories, kind)[0] ?? null

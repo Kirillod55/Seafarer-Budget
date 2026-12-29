@@ -2,7 +2,7 @@
 // Pure: the database (service role!), Telegram and NBU sit behind KeepaliveDeps. Morning run (UTC < 12):
 // keepalive_at, reminder, Sunday backup, webhook check, pending rates, final purge of the 24 h bin,
 // bot_updates cleanup. Evening run: keepalive_at, reminder, the daily summary. No npm imports.
-import { alive } from './alive.ts'
+import { alive, liveRows } from './alive.ts'
 import { dailyBudget, reservedUsd, reservingGoalMoves } from './calc.ts'
 import { toCsv } from './csv.ts'
 import { addDays, localDate } from './dates.ts'
@@ -11,6 +11,7 @@ import { money, plural } from './format.ts'
 import { round2, usdRate } from './fx.ts'
 import type { BankRates } from './bankRates.ts'
 import { dayMonth } from './bot/ctx.ts'
+import { upcoming, whatText } from './bot/recurring.ts'
 import { ratesText } from './ratesText.ts'
 import { purgeDue, RESTORE_MS } from './wipe.ts'
 import { safeEqual } from './secret.ts'
@@ -240,10 +241,17 @@ export async function runMorningRates(deps: KeepaliveDeps, o: KeepaliveOptions, 
     }
   }
   const body = ratesText(await deps.rates(), today, dayMonth, await deps.bankRates())
+  let soon = ''
+  try {
+    const due = upcoming(liveRows(await deps.transactions()), today, 1)
+    if (due.length) soon = `\n\n📌 Завтра может списаться: ${due.map((u) => whatText(u.t)).join('; ')}`
+  } catch (e) {
+    console.error('morning subscriptions:', e instanceof Error ? e.message : String(e))
+  }
   for (const c of chats) {
     const name = c === o.ownerChatId ? OWNER_NAME : s.partner_name
     // the greeting and the mark tell it from the same rates asked for by /currency or in words
-    await deps.send(c, `☀️ Доброе утро${name ? `, ${name}` : ''}!\nУтренняя сводка\n\n${body}`)
+    await deps.send(c, `☀️ Доброе утро${name ? `, ${name}` : ''}!\nУтренняя сводка\n\n${body}${c === o.ownerChatId ? soon : ''}`)
   }
   return true
 }

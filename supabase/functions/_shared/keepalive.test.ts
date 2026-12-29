@@ -197,6 +197,17 @@ describe('morning rates (pg_cron, 08:00 local)', () => {
     await runMorningRates(f, opts(EIGHT))
     expect(f.sent[0].text).toBe('☀️ Доброе утро, Кирилл!\nУтренняя сводка\n\n💱 Курс на 2 ноября:\n\n💵 Доллар:\n🇺🇦 ₴42\n🇲🇩 MDL 18.04\n\n💶 Евро:\n🇺🇦 ₴49\n🇲🇩 MDL 20.10\n\n🏦 НБУ / НБМ')
   })
+  it('tomorrow\'s subscription is named to Kirill only; records that do not load do not stop the rates', async () => {
+    const f = fake()
+    f.transactions = async () => [tx({ date: '2026-10-03', amount: 8, amount_usd: 8, note: 'подписка кино' })]
+    await runMorningRates(f, opts(EIGHT))
+    expect(f.sent[0].text).toContain('\n\n📌 Завтра может списаться: $8 · подписка кино')
+    expect(f.sent[1].text).not.toContain('📌')
+    const g = fake()
+    g.transactions = async () => { throw new Error('down') }
+    await runMorningRates(g, opts(EIGHT))
+    expect(g.sent).toHaveLength(2)
+  })
   it('greets each person by name; without a partner name, just good morning', async () => {
     const f = fake()
     await runMorningRates(f, opts(EIGHT))

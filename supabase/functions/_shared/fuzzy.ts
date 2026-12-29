@@ -81,3 +81,8 @@ export function keyMatches(word: string, account: string): boolean {
   if (account.length >= 4 && word.startsWith(account)) return true
   return damerau(word, account) <= (Math.min(word.length, account.length) >= 8 ? 2 : 1)
 }
+
+const ENDING = /(ами|ями|ей|ой|ом|ем|ью|ах|ях|ов|а|я|у|ю|е|и|ы|о|ь)$/
+const stem = (w: string) => { const s = w.toLowerCase().replace(ENDING, ''); return s.length >= 2 ? s : w.toLowerCase() }
+/** The same word in another case: «саша», «саше», «сашу»; not «сашими». */
+export const sameWord = (a: string, b: string) => stem(a) === stem(b)

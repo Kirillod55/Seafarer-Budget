@@ -31,6 +31,9 @@ const THOUSAND = new Set([
   'тысяча', 'тысячи', 'тысяч', 'тысячу', 'тисяча', 'тисячі', 'тисяч', 'тисячу', 'косарь', 'косаря', 'косарей',
   'косарік', 'штука', 'штуки', 'штук', 'штуку', 'тыща', 'тыщи', 'тыщ', 'тыщу',
 ])
+/** ×100 after a count: «две сотни», «3 сотки»; «сотка» alone stays 100. */
+const HUNDRED_OF = new Set(['сотни', 'сотен', 'сотки', 'соток', 'стольника', 'стольников'])
+const PAIR = new Set(['пара', 'пару'])
 const HALF_AND = ['с', 'половиной'] // «двадцать пять с половиной»
 const ONE_AND_HALF = new Set(['полтора', 'полторы', 'півтора', 'півтори'])
 const HALF = new Set(['пол', 'пів'])
@@ -79,6 +82,11 @@ function readNumber(tokens: string[], i: number): { value: number; end: number }
   if (/^\d+(?:[.,]\d+)?$/.test(bare(tokens[j])) && THOUSAND.has(bare(tokens[j + 1]))) {
     return { value: Number(bare(tokens[j]).replace(',', '.')) * 1000, end: j + 2 }
   }
+  const next = bare(tokens[j + 1])
+  const pair = PAIR.has(tokens[j])
+  const count = pair ? 2 : UNITS[tokens[j]] ?? (/^[2-9]$/.test(tokens[j]) ? Number(tokens[j]) : 0)
+  if (count > 0 && count < 10 && HUNDRED_OF.has(next)) return { value: count * 100, end: j + 2 }
+  if (pair && THOUSAND.has(next)) return { value: 2000, end: j + 2 }
   while (j < tokens.length) {
     const w = bare(tokens[j])
     // punctuation inside the run (except at its end) breaks it: «сорок, двадцать» are two numbers

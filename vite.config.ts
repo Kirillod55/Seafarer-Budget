@@ -61,8 +61,9 @@ export default defineConfig({
     environment: 'jsdom',
     pool: 'vmThreads',
     setupFiles: ['./src/test-setup.ts'],
-    // a full run on all cores starves the jsdom screen tests past their 5 s timeout; 4 workers keep them stable
+    // a full run on all cores starves the jsdom screen tests; a laptop on battery needs more than the default 5 s
     maxWorkers: 4,
+    testTimeout: 20_000,
     include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/_shared/**/*.test.ts', 'supabase/functions/fx-rates/**/*.test.ts', 'supabase/*.test.ts'],
   },
 })

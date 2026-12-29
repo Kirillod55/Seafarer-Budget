@@ -4,6 +4,9 @@ import { matchCategory, matchDictionary, normalize, stripPunct, takeDate } from 
 import { round2 } from '../fx.ts'
 import { reservedUsd, reservingGoalMoves } from '../calc.ts'
 import type { Transaction } from '../types.ts'
+import { sameWord } from '../fuzzy.ts'
+import { aiQuestion } from './ai.ts'
+import { isBorrowed } from './recurring.ts'
 import { byPerson, daysReport, monthText } from './commands.ts'
 import { cap, dayMonth, describeTx, load, monthName, partnerName, records, send, usd } from './ctx.ts'
 import type { Ctx, Keyboard, Snapshot } from './ctx.ts'
@@ -31,6 +34,9 @@ function namedMonth(words: string[], today: string): string | null {
 const sumUsd = (txs: Transaction[]) => round2(txs.reduce((s, t) => s + t.amount_usd, 0))
 const exp = (txs: Transaction[]) => txs.filter((t) => t.kind === 'expense')
 
+/** The word stands in the note, in any case ending. */
+const inNote = (note: string, w: string) => note.toLowerCase().split(/\s+/).some((x) => sameWord(stripPunct(x), w))
+
 export const REPORT_RE = /^(сколько|траты|итог|сравни|мои траты|кто сколько|отч[её]т за|расходы|доходы(?= за | в |$))(?![\p{L}\d])/u
 
 /** A report phrase, or null when the text is not one. */
@@ -45,21 +51,24 @@ export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null>
 
   // the period: a named month, «за неделю», a day (вчера / 21 октября / 21.10), else this month
   const month = namedMonth(words, ctx.today) ?? (/прошл\S* месяц/.test(t) ? prevMonth(monthOf(ctx.today)) : null)
+  const all = /(?<!\p{L})вс[её] время/u.test(t)
   const week = /недел/.test(t)
   const lastWeek = /прошл\S* недел/.test(t)
   const from = addDays(ctx.today, lastWeek ? -13 : -6)
   const to = lastWeek ? addDays(ctx.today, -7) : ctx.today
   const d = takeDate(words.filter((w) => w !== 'сколько'), ctx.today)
-  const day = !month && !week ? d.date : null
+  const day = !month && !week && !all ? d.date : null
   const rest = (day ? d.tokens : words).filter((w) => !['сколько', 'траты', 'итог', 'за', 'в', 'этом', 'месяце', 'месяц', 'на', 'ушло',
-    'потратил', 'потратила', 'потратили', 'отчёт', 'отчет', 'расходы', 'неделю', 'неделя', 'неделе', 'всего', 'по', 'было', 'я', 'мы', 'с', 'месяцем'].includes(stripPunct(w)) && !/^прошл/.test(w) && !MONTH_NOM[stripPunct(w)])
-  const inPeriod = (tx: Transaction) => day ? tx.date === day : week ? tx.date >= from && tx.date <= to : monthOf(tx.date) === (month ?? monthOf(ctx.today))
-  const periodName = day ? dayMonth(day) : week ? (lastWeek ? 'прошлую неделю' : 'неделю') : monthName(month ?? monthOf(ctx.today))
+    'потратил', 'потратила', 'потратили', 'отчёт', 'отчет', 'расходы', 'неделю', 'неделя', 'неделе', 'всего', 'по', 'было', 'я', 'мы', 'с', 'месяцем', ...(all ? ['всё', 'все', 'время'] : [])].includes(stripPunct(w)) && !/^прошл/.test(w) && !MONTH_NOM[stripPunct(w)])
+  const inPeriod = (tx: Transaction) => all || (day ? tx.date === day : week ? tx.date >= from && tx.date <= to : monthOf(tx.date) === (month ?? monthOf(ctx.today)))
+  const periodName = all ? 'всё время' : day ? dayMonth(day) : week ? (lastWeek ? 'прошлую неделю' : 'неделю') : monthName(month ?? monthOf(ctx.today))
 
   // income and money set aside are not expenses with such a word in the note
   if (/заработа|доход|получил|зарплат/.test(t)) {
-    const rows = snap.txs.filter((x) => x.kind === 'income' && inPeriod(x))
-    return [send(ctx, `Доходы за ${periodName}: ${usd(sumUsd(rows))}${rows.length ? ` · ${records(rows.length)}` : ''}`)]
+    const came = snap.txs.filter((x) => x.kind === 'income' && inPeriod(x))
+    const lent = came.filter((x) => isBorrowed(x, snap.categories))
+    const rows = came.filter((x) => !lent.includes(x))
+    return [send(ctx, `Доходы за ${periodName}: ${usd(sumUsd(rows))}${rows.length ? ` · ${records(rows.length)}` : ''}${lent.length ? `\nЕщё взял в долг: ${usd(sumUsd(lent))}` : ''}`)]
   }
   if (/отложил|отложено|накопил/.test(t)) {
     const moves = reservingGoalMoves(snap.moves, snap.goals)
@@ -94,12 +103,16 @@ export async function report(ctx: Ctx, text: string): Promise<BotReply[] | null>
     // a category by its name («кафе») counts the category; any other word counts the notes that have it
     const rows = exp(snap.txs.filter(inPeriod)).filter((x) => isName
       ? x.category_id === cat!.id
-      : left.some((w) => x.note.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))))
-    if (!isName && rows.length === 0) return [send(ctx, `Трат «${left.join(' ')}» за ${periodName} не нашёл`)]
+      : left.some((w) => inNote(x.note, w) || x.note.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))))
+    if (!isName && rows.length === 0) return (await aiQuestion(ctx, text)) ?? [send(ctx, `Трат «${left.join(' ')}» за ${periodName} не нашёл`)]
     const label = isName ? `${cat!.icon} ${cat!.name}` : `«${left.join(' ')}»`
     return [send(ctx, `${label} за ${periodName}: ${usd(sumUsd(rows))} · ${records(rows.length)}${byPerson(ctx, rows)}`)]
   }
 
+  if (all) {
+    const rows = exp(snap.txs)
+    return [send(ctx, `Траты за всё время: ${usd(sumUsd(rows))} · ${records(rows.length)}${byPerson(ctx, rows)}`)]
+  }
   if (day) return [send(ctx, daysReport(ctx, snap, day, day, cap(dayMonth(day))))]
   if (week) return [send(ctx, daysReport(ctx, snap, from, to, `За ${periodName}`))]
   return [send(ctx, monthText(ctx, snap, month ?? monthOf(ctx.today)))]
@@ -137,7 +150,7 @@ export async function search(ctx: Ctx, text: string): Promise<BotReply[]> {
     .filter((x) => !x.archived && x.date >= from && x.date <= ctx.today && (x.kind === 'expense' || x.kind === 'income'))
     .filter((x) => latest || words.every((w) => /^\d/.test(w)
       ? String(x.amount) === w.replace(',', '.')
-      : x.note.toLowerCase().includes(w) || (cat !== null && x.category_id === cat.id)))
+      : x.note.toLowerCase().includes(w) || inNote(x.note, w) || (cat !== null && x.category_id === cat.id)))
     .sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at))
     .slice(0, limit)
   if (rows.length === 0) return [send(ctx, 'Ничего не нашёл за 90 дней')]

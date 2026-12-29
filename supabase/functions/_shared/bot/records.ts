@@ -3,8 +3,10 @@
 import { activeBalances, balanceUsd, freeUsd, limitCrossing, limitStatus, reservedUsd, reservingGoalMoves } from '../calc.ts'
 import { monthOf } from '../dates.ts'
 import { money } from '../format.ts'
+import { sameWord } from '../fuzzy.ts'
 import { round2, usdRate } from '../fx.ts'
 import { parseRecords } from '../multi.ts'
+import { stripPunct } from '../parser.ts'
 import type { ParseContext, TxParsed } from '../parser.ts'
 import type { Category, Goal, GoalMove, Transaction } from '../types.ts'
 import {
@@ -218,9 +220,26 @@ export async function writeRecords(ctx: Ctx, text: string, choices: number[] = [
 // ---------------------------------------------------------------------------
 export function goalByName(snap: Snapshot, name: string): Goal | undefined {
   const goals = snap.goals.filter((g) => !g.archived)
-  const needle = name.trim().toLowerCase()
+  const needle = stripPunct(name.trim().toLowerCase())
   if (!needle) return undefined
-  return goals.find((g) => g.name.toLowerCase() === needle) ?? goals.find((g) => g.name.toLowerCase().startsWith(needle))
+  return goals.find((g) => g.name.toLowerCase() === needle) ?? goals.find((g) => g.name.toLowerCase().startsWith(needle)) ??
+    goals.find((g) => sameWord(g.name, needle))
+}
+
+export const GOAL_WORDS_RE = /^((хочу |надо |давай )?отлож(и|ил|ила|ить)|(забери|забрал|забрала|сними|снял|сняла)(?= .*(с|из) цели))(?!\p{L})/u
+
+/** «отложи 100$ на машину», «забери 50$ с цели машина»: the same as «цель машина 100$». */
+export async function goalWords(ctx: Ctx, t: string): Promise<BotReply[]> {
+  const put = /отлож/.test(t)
+  const words = t.replace(GOAL_WORDS_RE, '').split(' ').filter((w) => w && !['на', 'в', 'с', 'из', 'для', 'цель', 'цели', 'мне', 'ещё', 'еще'].includes(w))
+  const snap = await load(ctx)
+  const r = parseRecords(`цель ${words.join(' ')}`, parseCtx(ctx, snap))
+  const p = r.type === 'single' ? r.parsed : null
+  if (r.type === 'future' || (p?.type === 'error' && p.reason === 'future')) return [send(ctx, 'Не записываю в будущее — проверь дату')]
+  if (p?.type !== 'goal') return [send(ctx, `Сколько ${put ? 'отложить? Например: «отложи 100$ на машину»' : 'забрать? Например: «забери 50$ с цели машина»'}`)]
+  const live = snap.goals.filter((g) => !g.archived)
+  const goalName = p.goalName || (live.length === 1 ? live[0].name : '')
+  return runGoal(ctx, { ...p, goalName, amount: put ? Math.abs(p.amount) : -Math.abs(p.amount) })
 }
 
 export async function runGoal(ctx: Ctx, p: { goalName: string; amount: number; currency: string; date: string }): Promise<BotReply[]> {

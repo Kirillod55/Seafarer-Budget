@@ -1,23 +1,24 @@
 // Routing a text message: slash commands, commands in plain words (spec §10), the phrases of groups 1–7,
 // category creation, deleting; anything else is a record. A message with an amount is always a record
 // unless a phrase pattern claims it first.
-import { normalize } from '../parser.ts'
+import { fuzzyAccount, normalize } from '../parser.ts'
 import { AI_FAILED, aiAnswer, COMMAND_BUTTONS, rulesUnsure } from './ai.ts'
 import { createCategory, CREATE_RE } from './categories.ts'
 import { clearPhrase, deleteByDescription, restoreLatest, startClear } from './clear.ts'
 import * as cmd from './commands.ts'
-import { load, send } from './ctx.ts'
+import { accountLine, isMulti, load, send } from './ctx.ts'
 import { ping } from './ping.ts'
 import type { Ctx } from './ctx.ts'
 import { convert, CONVERT_RE, exchange, EXCHANGE_RE, rate, RATE_RE, reconcile, RECONCILE_RE, transfer, TRANSFER_RE } from './money.ts'
 import { accountDelete, ACCOUNT_DELETE_RE, PREF_RE, prefPhrase, ACCOUNTS_RE, createAccounts, RATES_TOGGLE_RE, ratesToggle, settingsMenu, SUMMARY_RE, summaryToggle } from './prefs.ts'
-import { goalByName, writeRecords } from './records.ts'
+import { GOAL_WORDS_RE, goalByName, goalWords, writeRecords } from './records.ts'
+import { DEBT_RE_WHO, debts, subs } from './recurring.ts'
 import { report, REPORT_RE, search, SEARCH_RE } from './reports.ts'
 import { helpText, IN_APP, ONLY_OWNER_CATEGORIES, SHORT_HELP } from './texts.ts'
 import type { BotReply } from './types.ts'
 
 export type Command = 'start' | 'help' | 'today' | 'week' | 'month' | 'left' | 'undo' | 'balance' | 'goals' | 'limits' |
-  'export' | 'settings' | 'clear' | 'last' | 'ping' | 'currency' | 'why' | 'top'
+  'export' | 'settings' | 'clear' | 'last' | 'ping' | 'currency' | 'why' | 'top' | 'subs' | 'debts'
 
 const SLASH = /^\/(start|help|today|week|month|left|undo|balance|goals|limits|export|settings|clear|last|ping|currency)(?:@\w+)?(?:\s|$)/
 
@@ -25,11 +26,13 @@ const FILLERS = /(?<![\p{L}\d])(ээ+|эм+|слушай|пожалуйста|п
 const PHRASES: [RegExp, Command][] = [
   [/^(сделай проверку|проверь связь|проверь базу|жива ли база|база жива|ты тут|ты здесь|работаешь|вс[её] работает|пинг|проверка|ping)$/, 'ping'],
   [/^(что сегодня|сколько потратил сегодня|сколько потратила сегодня|траты за сегодня|сегодня)$/, 'today'],
-  [/^(итог месяца|сколько за месяц|отч[её]т|месяц)$/, 'month'],
-  [/^(сколько осталось|сколько можно тратить|остаток|бюджет)$/, 'left'],
+  [/^(итог месяца|сколько за месяц|отч[её]т|месяц|(на что|куда) (я |мы |у меня )*(больше всего |чаще всего )?(трачу|тратим|уходят( все)? деньги|деньги уходят))$/, 'month'],
+  [/^(сколько осталось|остаток|бюджет|сколько (я |мне |мы |ещё |еще |сегодня )*(могу|можем|можно)( ещё| еще| сегодня)*( потратить| тратить)( ещё| еще| сегодня| в день)*)$/, 'left'],
   [/^(отмени|отмена|удали последнее|верни как было)$/, 'undo'],
   [/^(помощь|что ты умеешь|как писать|как пользоваться|инструкция|help)$/, 'help'],
-  [/^(сколько денег|что на сч[её]тах|баланс)$/, 'balance'],
+  [/^(сколько (у меня |всего |сейчас )*денег( на сч[её]тах| осталось| у меня| всего)*|что на сч[её]тах|(покажи |какой |мой |у меня )*баланс( по сч[её]там| на сч[её]тах| сч[её]тов)?)$/, 'balance'],
+  [/^(покажи |какие |мои |у меня |есть )*подписки( у меня| есть)*$/, 'subs'],
+  [/^(покажи |какие |мои |у меня |есть )*долги( у меня| есть)*$/, 'debts'],
   [/^(как цели|цели)$/, 'goals'],
   [/^(как лимиты|лимиты)$/, 'limits'],
   [/^(пришли выгрузку|выгрузка|экспорт|выгрузи)$/, 'export'],
@@ -73,6 +76,8 @@ export async function runCommand(ctx: Ctx, c: Command): Promise<BotReply[]> {
     case 'currency': return cmd.currency(ctx)
     case 'why': return cmd.why(ctx)
     case 'top': return cmd.top(ctx)
+    case 'subs': return subs(ctx)
+    case 'debts': return debts(ctx)
   }
 }
 
@@ -82,6 +87,9 @@ export async function runCommand(ctx: Ctx, c: Command): Promise<BotReply[]> {
  * Returns null when nothing understood it (stage 5 then asks the AI).
  */
 const POLITE = /^\s*(ты\s+)?(можешь|сможешь|можно|пожалуйста|будь добр|будь добра|прошу)[,\s]+(ли\s+)?/iu
+
+/** «сколько денег на монобанке», «баланс наличные»; the rest of the text names the account. */
+const ONE_ACCOUNT_RE = /^(сколько (у меня |сейчас )*(денег|осталось|лежит)( лежит| осталось| у меня)* (на|в)|(покажи )?баланс( на| в)?)( сч[её]т[еау]?)? /
 
 const ACCOUNT_AND_MORE = /^\S+\s+(мне\s+)?(новый\s+|новые\s+)?сч[её]т.*(?<!\p{L})(и|потом|затем)\s.*\d/u
 
@@ -123,6 +131,8 @@ export async function route(ctx: Ctx, text: string, confirmed = false): Promise<
   if (/^(присылай|включи|выключи|не присылай|отключи) сводк[уи]$/.test(t)) return settingsMenu(ctx)
   if (/^сколько (дней )?до посадки/.test(t)) return cmd.daysToLanding(ctx)
   if (PREF_RE.test(t)) return prefPhrase(ctx, text, confirmed)
+  if (GOAL_WORDS_RE.test(t)) return goalWords(ctx, plain)
+  if (/^напомни(?!\p{L})/u.test(t)) return [send(ctx, 'Напоминать по просьбе не умею. О подписках и интернете скажу сам: утром за день до списания')]
   if (TRANSFER_RE.test(t + ' ')) return transfer(ctx, text)
   if (EXCHANGE_RE.test(t + ' ')) return exchange(ctx, text)
   if (RATE_RE.test(t)) return rate(ctx, text)
@@ -135,6 +145,13 @@ export async function route(ctx: Ctx, text: string, confirmed = false): Promise<
     if (r) return r
   }
   if (SEARCH_RE.test(t)) return search(ctx, text)
+  if (DEBT_RE_WHO.test(plain)) return debts(ctx, plain)
+  if (ONE_ACCOUNT_RE.test(plain) && isMulti(ctx.settings)) {
+    const snap = await load(ctx)
+    const found = fuzzyAccount(plain.replace(ONE_ACCOUNT_RE, '').split(' '), snap, new Map())
+    const account = found && 'id' in found ? snap.accounts.find((a) => a.id === found.id) : undefined
+    if (account) return [send(ctx, accountLine(ctx, snap, account))]
+  }
   if (REPORT_RE.test(t) && !/^сколько \d/.test(t)) {
     const r = await report(ctx, text)
     if (r) return r

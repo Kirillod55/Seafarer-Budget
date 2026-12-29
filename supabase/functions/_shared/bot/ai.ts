@@ -16,6 +16,7 @@ import { runCommand } from './intent.ts'
 import type { Command } from './intent.ts'
 import { saveTransfer } from './money.ts'
 import { insertAccounts } from './prefs.ts'
+import { isDebtText } from './recurring.ts'
 import { buildTx, OTHER_EXPENSE, parseCtx, saveMany, saveOne } from './records.ts'
 import type { BotReply } from './types.ts'
 
@@ -38,7 +39,8 @@ export async function rulesUnsure(ctx: Ctx, text: string): Promise<boolean> {
   const [categories, accounts] = await Promise.all([ctx.store.categories(), ctx.store.accounts()])
   const r = parseRecords(text, parseCtx(ctx, { categories, accounts }))
   const doubtful = (p: TxParsed) => (p.kind === 'expense' && p.categoryId === null) || Boolean(p.accountAmbiguous)
-  if (r.type === 'ask') return true
+  // «слушай, заправился на косарь»: a filler before the comma; a list written line by line is told its line instead
+  if (r.type === 'ask' || (r.type === 'no_amount' && !text.includes('\n'))) return true
   if (r.type === 'records') return r.items.some(doubtful)
   return r.type === 'single' && r.parsed.type === 'tx' && doubtful(r.parsed)
 }
@@ -78,6 +80,8 @@ export async function aiAnswer(ctx: Ctx, text: string): Promise<BotReply[] | nul
   }
 
   const items = toParsed(snap, res)
+  // the AI shortens «вернул богдану долг» to «Богдан»; «долги» finds a debt by that word
+  if (items.length === 1 && isDebtText(text) && !isDebtText(items[0].note)) items[0].note = `${items[0].note} долг`.trim()
   if (res.unsure || res.dropped > 0) {
     // the shown records wait in bot_updates.draft; «Записать» saves them as they are (ruling 2026-10-26)
     if (ctx.updateId === undefined) return null
@@ -92,6 +96,13 @@ export async function aiAnswer(ctx: Ctx, text: string): Promise<BotReply[] | nul
       [[{ text: 'Записать', callback_data: `ai:ok:${ctx.updateId}` }, { text: 'Отмена', callback_data: 'no' }]], { replyTo: ctx.messageId })]
   }
   return saveAi(ctx, snap, items)
+}
+
+/** A question the reports found nothing for: only a command that shows something, never a record or an undo. */
+export async function aiQuestion(ctx: Ctx, text: string): Promise<BotReply[] | null> {
+  if (!ctx.ai) return null
+  const res = await askAi(ctx.ai, text, aiLists(ctx, await load(ctx)), ctx.today)
+  return !res || res.unsure || res.command === 'none' || res.command === 'undo' ? null : runCommand(ctx, res.command as Command)
 }
 
 const SINGLE_MODE = 'Счета и переводы — в режиме «Несколько счетов» (включается в приложении)'
