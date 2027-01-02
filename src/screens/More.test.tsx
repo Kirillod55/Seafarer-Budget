@@ -407,6 +407,19 @@ describe('More: «Сверка»', () => {
     expect(screen.queryByLabelText('Реальный остаток MDL')).toBeNull()
   })
 
+  it('a currency below zero was paid from the other money: one row for the whole account', async () => {
+    await seed()
+    await env.db.fx_rates.bulkPut([{ date: TEST_TODAY, currency: 'USD', uah_per_unit: 40 }, { date: TEST_TODAY, currency: 'UAH', uah_per_unit: 1 }])
+    await env.repo.addTransaction({
+      kind: 'expense', amount: 10, currency: 'USD', account_id: main.id, to_account_id: null, to_amount: null,
+      to_currency: null, category_id: null, date: TEST_TODAY, note: '', source: 'app',
+    })
+    renderMore()
+    const field = await screen.findByLabelText('Реальный остаток UAH')
+    expect(screen.queryByLabelText('Реальный остаток USD')).toBeNull()
+    await waitFor(() => expect(field.getAttribute('placeholder')).toBe('4600'))
+  })
+
   it('a decimal comma is accepted; a difference of 0 saves nothing', async () => {
     await seed()
     renderMore()

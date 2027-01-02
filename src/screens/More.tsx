@@ -97,7 +97,7 @@ export function More({ onSignOut }: { onSignOut(): void }) {
             <BotSection settings={settings} />
           </SGroup>
           <SGroup title="Данные">
-            <ReconcileSection settings={settings} accounts={accounts} txs={txs} today={today} />
+            <ReconcileSection settings={settings} accounts={accounts} txs={txs} rates={rates} today={today} />
             <BackupSection today={today} partnerName={settings.partner_name} />
             <WipeSection settings={settings} today={today} />
             <SRow icon={LogOut} color="#FF3B30" title="Выйти из аккаунта">
@@ -147,7 +147,7 @@ export function More({ onSignOut }: { onSignOut(): void }) {
         <BotSection settings={settings} />
         <ModeSection settings={settings} />
         <CurrenciesSection settings={settings} />
-        <ReconcileSection settings={settings} accounts={accounts} txs={txs} today={today} />
+        <ReconcileSection settings={settings} accounts={accounts} txs={txs} rates={rates} today={today} />
         <BackupSection today={today} partnerName={settings.partner_name} />
         <WipeSection settings={settings} today={today} />
 

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { alive } from '@shared/alive.ts'
-import { activeBalances, balanceUsd, balances, freeUsd, reservingGoalMoves, reservedUsd } from '@shared/calc.ts'
+import { activeBalances, balanceUsd, balances, freeUsd, reconcileBalance, reservingGoalMoves, reservedUsd } from '@shared/calc.ts'
 import { localDate } from '@shared/dates.ts'
 import { money } from '@shared/format.ts'
 import { round2, usdRate } from '@shared/fx.ts'
@@ -533,7 +533,7 @@ function ExchangeForm({ settings, accounts, rates, today, multi }: OpsProps) {
  * is written goes in as an adjustment dated today (as «Ещё → Сверка»). In «Один баланс» it compares the whole balance
  * and writes to the default account.
  */
-function ReconcileForm({ settings, accounts, txs, today, multi, onHand }: OpsProps) {
+function ReconcileForm({ settings, accounts, txs, rates, today, multi, onHand }: OpsProps) {
   const { repo } = useApp()
   const { busy, run } = useSubmit()
   const [accountId, setAccountId] = useState((accounts[1] ?? accounts[0])?.id ?? '')
@@ -541,7 +541,7 @@ function ReconcileForm({ settings, accounts, txs, today, multi, onHand }: OpsPro
   const [currency, setCurrency] = useState(settings.default_currency)
   const [hint, setHint] = useState<{ text: string; err?: boolean } | null>(null)
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0]
-  const current = (multi ? balances(txs, account?.id) : onHand)[currency] ?? 0
+  const current = reconcileBalance(multi ? balances(txs, account?.id) : onHand, currency, rates, today)
 
   const save = () =>
     run(async () => {

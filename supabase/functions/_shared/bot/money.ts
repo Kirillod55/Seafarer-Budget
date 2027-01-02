@@ -1,5 +1,5 @@
 // Groups 1–2 of spec §5: transfer, exchange, reconciliation (with «Сохранить»), NBU rate and conversion.
-import { activeBalances, balances, balanceUsd } from '../calc.ts'
+import { activeBalances, balances, balanceUsd, reconcileBalance } from '../calc.ts'
 import { money } from '../format.ts'
 import { round2, usdRate } from '../fx.ts'
 import { aliasMap, amountAt, extractAccount, fuzzyAccount, fuzzyCurrency, normalize, stripPunct } from '../parser.ts'
@@ -164,7 +164,7 @@ export async function reconcile(ctx: Ctx, text: string, confirmed: boolean): Pro
   const p = reconcileParse(ctx, snap, text)
   if (!p) return null
   const bal = isMulti(ctx.settings) ? balances(snap.txs, p.account.id) : activeBalances(snap.txs, snap.accounts)
-  const expected = round2(bal[p.said.currency] ?? 0)
+  const expected = reconcileBalance(bal, p.said.currency, snap.rates, ctx.today)
   const diff = round2(p.said.value - expected)
   if (diff === 0) return [send(ctx, `Всё сходится: ${money(expected, p.said.currency)}`)]
   const signed = `${diff > 0 ? '+' : ''}${money(diff, p.said.currency)}`

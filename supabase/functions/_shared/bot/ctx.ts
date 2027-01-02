@@ -128,12 +128,14 @@ export function dateWord(date: string, today: string): string {
 export const records = (n: number) => `${n} ${plural(n, 'запись', 'записи', 'записей')}`
 export const daysText = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
 
-/** «$4,740 − ₴412 ≈ $4,730»; dollars alone need no «≈», nothing at all is «$0». */
-export function balanceText(ctx: Ctx, snap: Pick<Snapshot, 'rates'>, bal: Record<string, number>): string {
-  const rows = Object.entries(bal).filter(([, v]) => Math.abs(v) >= 0.005).sort(([, a], [, b]) => Number(b > 0) - Number(a > 0))
+/** «$4,740», «₴412 ≈ $10»; several currencies are one sum, «≈ $4,730», as on the app's account cards. Nothing at all is «$0». */
+function balanceText(ctx: Ctx, snap: Pick<Snapshot, 'rates'>, bal: Record<string, number>): string {
+  const rows = Object.entries(bal).filter(([, v]) => Math.abs(v) >= 0.005)
   if (rows.length === 0) return '$0'
-  const sum = rows.map(([c, v], i) => (i === 0 ? money(v, c) : `${v < 0 ? '−' : '+'} ${money(Math.abs(v), c)}`)).join(' ')
-  return rows.every(([c]) => c === 'USD') ? sum : `${sum} ≈ ${usdWhole(balanceUsd(bal, snap.rates, ctx.today))}`
+  const whole = `≈ ${usdWhole(balanceUsd(bal, snap.rates, ctx.today))}`
+  if (rows.length > 1) return whole
+  const [[c, v]] = rows
+  return c === 'USD' ? money(v, c) : `${money(v, c)} ${whole}`
 }
 
 /** «Основной: $4,740» for a reply about that account; the only balance there is in single mode. */

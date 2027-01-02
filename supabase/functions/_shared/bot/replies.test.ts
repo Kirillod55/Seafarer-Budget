@@ -96,11 +96,11 @@ describe('/undo keeps the record for 24 h', () => {
 
 describe('transfers, exchanges and goals show what is left', () => {
   it('transfer: both balances, a warning below zero', async () => {
-    expect(await say(store(), 'перевёл 200$ с основного на наличные')).toBe('🔁 Основной → Наличные · $200\nОсновной: $4,740 − ₴412 ≈ $4,730\nНаличные: $200')
+    expect(await say(store(), 'перевёл 200$ с основного на наличные')).toBe('🔁 Основной → Наличные · $200\nОсновной: ≈ $4,730\nНаличные: $200')
     expect(await say(store(), 'перевёл 99999$ с основного на наличные')).toContain('⚠️ На счёте «Основной» не хватает $95,069')
   })
   it('exchange: the balance of the account', async () => {
-    expect(await say(store(), 'поменял 100$ на 4100 грн')).toBe('💱 $100 → ₴4,100 · курс 41.00 (НБУ 41.20)\nОсновной: $4,840 + ₴3,688 ≈ $4,930')
+    expect(await say(store(), 'поменял 100$ на 4100 грн')).toBe('💱 $100 → ₴4,100 · курс 41.00 (НБУ 41.20)\nОсновной: ≈ $4,930')
   })
   it('goal: a warning over the free money, a cut withdrawal is said', async () => {
     const s = store()
@@ -123,7 +123,7 @@ describe('readable reports', () => {
   })
   it('/balance: signs, an empty account, one currency said once', async () => {
     const s = store()
-    expect(await say(s, '/balance')).toContain('Основной: $4,940 − ₴412 ≈ $4,930\nНаличные: $0\nВсего ≈ $4,930')
+    expect(await say(s, '/balance')).toContain('Основной: ≈ $4,930\nНаличные: $0\nВсего ≈ $4,930')
     s.settingsRow!.accounts_mode = 'single'
     s.accountRows = [s.accountRows[0]]
     s.txRows = [s.txRows[0]]

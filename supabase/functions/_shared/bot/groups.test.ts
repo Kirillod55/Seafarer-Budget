@@ -110,6 +110,12 @@ describe('money between accounts (group 1–2)', () => {
     expect(textOf(await run(s, msg('на руках 3500$')))).toContain('Всё сходится')
   })
 
+  it('reconciliation counts hryvnias paid from a dollar account', async () => {
+    const s = new MemStore()
+    s.txRows = [seedTx({ kind: 'income', amount: 100, amount_usd: 100 }), seedTx({ amount: 412, currency: 'UAH', amount_usd: 10 })]
+    expect(textOf(await run(s, msg('на руках 95$')))).toBe('Должно быть $90, ты говоришь $95 — записать корректировку +$5?')
+  })
+
   it('/balance: «Свободно» as on the home screen, without the goals and the reserve, never below 0', async () => {
     const s = new MemStore()
     s.settingsRow = { ...SETTINGS, reserve_usd: 1000 }

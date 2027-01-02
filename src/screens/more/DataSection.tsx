@@ -1,8 +1,8 @@
 import { useId, useState } from 'react'
-import { balances } from '@shared/calc.ts'
+import { balances, isMixed, reconcileBalance } from '@shared/calc.ts'
 import { money } from '@shared/format.ts'
 import { round2 } from '@shared/fx.ts'
-import type { Account, Settings, Transaction } from '@shared/types.ts'
+import type { Account, FxRate, Settings, Transaction } from '@shared/types.ts'
 import { live } from '../../db/local.ts'
 import { useApp } from '../../context.tsx'
 import { csvFileName, downloadCsv, toCsv } from '../../export.ts'
@@ -167,19 +167,22 @@ export function ReconcileSection({
   settings,
   accounts,
   txs,
+  rates,
   today,
 }: {
   settings: Settings
   accounts: Account[]
   txs: Transaction[]
+  rates: FxRate[]
   today: string
 }) {
   const active = accounts.filter((a) => !a.archived).sort((a, b) => a.sort - b.sort)
   const defaultAccount = active.find((a) => a.is_default) ?? active[0]
-  // the default currency and every currency with money in it (a zero row for each listed currency is just noise)
+  // the default currency and every currency with money in it (a zero row for each listed currency is just noise);
+  // an account with a currency below zero is one sum, not a row with «−₴1,000»
   const currenciesOf = (bal: Record<string, number>) => [
     ...new Set([settings.default_currency, ...settings.currencies, ...Object.keys(bal)]),
-  ].filter((c) => c === settings.default_currency || (bal[c] ?? 0) !== 0)
+  ].filter((c) => c === settings.default_currency || (!isMixed(bal) && (bal[c] ?? 0) !== 0))
 
   const desk = useDesk()
   const rows =
@@ -187,13 +190,13 @@ export function ReconcileSection({
         ? active.flatMap((a) => {
             const bal = balances(txs, a.id)
             return currenciesOf(bal).map((c) => (
-              <ReconcileRow key={`${a.id}:${c}`} name={`${a.name} ${c}`} current={bal[c] ?? 0} currency={c} accountId={a.id} today={today} />
+              <ReconcileRow key={`${a.id}:${c}`} name={`${a.name} ${c}`} current={reconcileBalance(bal, c, rates, today)} currency={c} accountId={a.id} today={today} />
             ))
           })
         : (() => {
             const bal = balances(txs)
             return currenciesOf(bal).map((c) => (
-              <ReconcileRow key={c} name={c} current={bal[c] ?? 0} currency={c} accountId={defaultAccount?.id} today={today} />
+              <ReconcileRow key={c} name={c} current={reconcileBalance(bal, c, rates, today)} currency={c} accountId={defaultAccount?.id} today={today} />
             ))
           })()
   if (desk) return <>{rows}</>

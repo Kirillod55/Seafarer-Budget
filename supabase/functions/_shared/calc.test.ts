@@ -6,6 +6,7 @@ import {
   goalProgress,
   limitCrossing,
   limitStatus,
+  reconcileBalance,
   reservingGoalMoves,
   monthReport,
   reservedUsd,
@@ -105,6 +106,25 @@ describe('balances', () => {
       tx({ kind: 'income', amount: 0.2 }),
     ])
     expect(b.USD).toBe(0.3)
+  })
+})
+
+describe('reconcileBalance', () => {
+  const rates: FxRate[] = [
+    { date: '2026-10-20', currency: 'USD', uah_per_unit: 40 },
+    { date: '2026-10-20', currency: 'UAH', uah_per_unit: 1 },
+  ]
+
+  it('hryvnias paid from a dollar card: the whole account in the asked currency', () => {
+    const card = { USD: 25, UAH: -800 }
+    expect(reconcileBalance(card, 'USD', rates, '2026-10-21')).toBe(5)
+    expect(reconcileBalance(card, 'UAH', rates, '2026-10-21')).toBe(200)
+  })
+
+  it('two real currencies stay apart; no rate: only the asked currency', () => {
+    expect(reconcileBalance({ USD: 25, UAH: 800 }, 'USD', rates, '2026-10-21')).toBe(25)
+    expect(reconcileBalance({ USD: 25, UAH: 800 }, 'EUR', rates, '2026-10-21')).toBe(0)
+    expect(reconcileBalance({ USD: 25, PLN: -8 }, 'PLN', rates, '2026-10-21')).toBe(-8)
   })
 })
 

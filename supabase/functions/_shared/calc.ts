@@ -81,6 +81,15 @@ export function balanceUsd(bal: Record<string, number>, rates: FxRate[], today: 
   return round2(total)
 }
 
+/** A currency below zero on an account: a card cannot owe one, it was paid from the other money there. */
+export const isMixed = (bal: Record<string, number>): boolean => Object.values(bal).some((v) => v <= -0.005)
+
+/** What «Сверка» compares the real sum with: the asked currency, or the whole account in it when `isMixed`. */
+export function reconcileBalance(bal: Record<string, number>, currency: string, rates: FxRate[], today: string): number {
+  const r = isMixed(bal) ? usdRate(rates, currency, today) : null
+  return round2(r ? balanceUsd(bal, rates, today) / r.rate : (bal[currency] ?? 0))
+}
+
 /**
  * Live moves of live, not archived goals: what counts as money set aside. A goal in the undo bin (or deleted
  * for good) reserves nothing, even though its moves have no deletion mark of their own; an archived goal

@@ -8,7 +8,7 @@ import { RESTORE_MS } from '../wipe.ts'
 import { restoreBatch } from './clear.ts'
 import type { Goal, Transaction } from '../types.ts'
 import {
-  accountLine, activeAccounts, balanceText, binPatch, budgetOf, cap, dayMonth, daysText, describeTx, isMulti, load, monthName, partnerName,
+  accountLine, activeAccounts, binPatch, budgetOf, cap, dayMonth, daysText, describeTx, isMulti, load, monthName, partnerName,
   records, restoreButton, send, toMonth, toOwner, usd, usdWhole,
 } from './ctx.ts'
 import type { Ctx, Keyboard, Snapshot } from './ctx.ts'
@@ -132,14 +132,13 @@ export async function currency(ctx: Ctx): Promise<BotReply[]> {
   return [send(ctx, ratesText(snap.rates, ctx.today, dayMonth, bank))]
 }
 
-/** /balance: per active account by currency (≈ $), total, set aside for goals, free. */
+/** /balance: per active account, total, set aside for goals, free. */
 export async function balance(ctx: Ctx): Promise<BotReply[]> {
   const snap = await load(ctx)
   const lines: string[] = []
   const all = activeBalances(snap.txs, snap.accounts)
   const inUsd = Object.entries(all).every(([c, v]) => c === 'USD' || Math.abs(v) < 0.005)
   if (isMulti(ctx.settings)) for (const a of activeAccounts(snap.accounts)) lines.push(accountLine(ctx, snap, a))
-  else if (!inUsd) lines.push(balanceText(ctx, snap, all))
   const total = balanceUsd(all, snap.rates, ctx.today)
   const reserved = reservedUsd(reservingGoalMoves(snap.moves, snap.goals))
   lines.push(`Всего ${inUsd ? '' : '≈ '}${usdWhole(total)}`)
