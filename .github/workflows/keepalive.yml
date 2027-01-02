@@ -1,7 +1,7 @@
 # Daily ping of the Supabase project (spec §10): 07:17 and 19:17 UTC (odd minutes: GitHub delays the top of the hour).
 # Up to 3 tries 60 s apart; when all fail, Kirill and Masha get a Telegram message straight from here (works while
-# Supabase sleeps) and the job fails (GitHub e-mails Kirill). On the 1st of the month a commit to .github/keepalive
-# keeps scheduled workflows from being disabled after 60 days without changes.
+# Supabase sleeps) and the job fails (GitHub e-mails Kirill). A commit to .github/keepalive when the last one is
+# 25 days old keeps scheduled workflows from being disabled after 60 days without changes.
 # Repository secrets: KEEPALIVE_URL (https://<project>.supabase.co/functions/v1/keepalive), KEEPALIVE_SECRET,
 # TELEGRAM_BOT_TOKEN, OWNER_CHAT_ID, PARTNER_CHAT_ID (optional).
 name: Keepalive
@@ -76,24 +76,23 @@ jobs:
           exit $FAIL
 
   monthly-commit:
-    # the 60-day rule: a commit on the 1st keeps the schedule alive (pages.yml ignores this path)
-    if: github.event_name == 'schedule' && github.event.schedule == '17 7 * * *'
+    # the 60-day rule (pages.yml ignores this path). Not on a fixed day: runs come up to a day late, and the one of
+    # 1 December 2026 started on the 2nd and committed nothing.
+    if: github.event.inputs.test_alarm != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Is it the 1st?
-        id: day
-        run: echo "first=$([ "$(date -u +%d)" = "01" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: steps.day.outputs.first == 'yes'
         with:
           ref: main
       - name: Commit .github/keepalive
-        if: steps.day.outputs.first == 'yes'
         run: |
+          last=$(cat .github/keepalive 2>/dev/null || echo 2000-01-01)
+          [ $(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 86400 )) -ge 25 ] || exit 0
           date -u +%Y-%m-%d > .github/keepalive
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add .github/keepalive
-          git commit -m 'chore: keepalive' && git push origin HEAD:main || echo 'nothing to commit'
+          git commit -m 'chore: keepalive'
+          git push origin HEAD:main
